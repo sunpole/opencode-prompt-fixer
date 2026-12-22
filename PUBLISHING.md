@@ -19,23 +19,24 @@
     `когдато → когда-то`, `коечто → кое-что`), dictionary modules (`options.dictionaries`, `github:owner/repo`,
     npm packages installed from GitHub, auto-discovered data folders `.opencode/prompt-fixer-dictionaries/*`,
     `docs/DICTIONARIES.md`) and module info/errors in `status`/panel.
-- npm package: [`opencode-prompt-fixer@0.1.1`](https://www.npmjs.com/package/opencode-prompt-fixer) **published** by the
-  owner on 2026-12-22 (`created 15:19:58Z` placeholder `0.0.0-stage`, real `0.1.1` at `15:21:35Z`; `latest` = `0.1.1`).
-  Verified in an isolated OpenCode profile with the Desktop-bundled CLI 2.6.7: `opencode plugin add
-  opencode-prompt-fixer@0.1.1` → `opencode plugin list` → `u-prompt-fixer  0.1.1  opencode-prompt-fixer@0.1.1`,
-  `opencode plugin check` → `u-prompt-fixer 0.1.1 (current)`.
-- npm package `opencode-prompt-fixer@0.3.0`: **prepared, not published yet** (0.2.0 was never published to npm).
-  `npm publish --access public` from the agent shell stops with `EOTP` (one-time password in the browser); registry
-  `latest` is still `0.1.1` (`versions: 0.0.0-stage, 0.1.1`). Tarball `npm pack --dry-run`:
-  25 files, 995875 B packed / 1607572 B unpacked (shasum по `npm pack --dry-run`; хэш меняется при правках docs в пакете).
-  **Owner action:** `cd E:\!CODE_CLUB\2026\060_opencode-prompt-fixer; npm publish --access public` and confirm the
-  one-time password in the browser, then `npm view opencode-prompt-fixer version` → `0.3.0`,
-  `opencode plugin add opencode-prompt-fixer@0.3.0`; update this section and README afterwards.
+- npm package: [`opencode-prompt-fixer`](https://www.npmjs.com/package/opencode-prompt-fixer) — **`latest` = `0.3.0`**,
+  published by the owner on 2026-12-22 at `16:39:32Z` (`versions: 0.0.0-stage, 0.1.1, 0.3.0`; `0.2.0` was never
+  published; `npm publish --access public` from the agent shell stops with `EOTP`, the owner confirmed the OTP in the
+  browser). Registry metadata: 25 files, 995985 B packed / 1607599 B unpacked, shasum
+  `e67a008a75ee22cb2c194abff2e6d8a992f96331`. Verified with the Desktop-bundled CLI 2.6.7:
+  `opencode plugin add opencode-prompt-fixer@0.3.0` → `opencode plugin list` →
+  `u-prompt-fixer  0.3.0  opencode-prompt-fixer@0.3.0`, `opencode plugin check` → `u-prompt-fixer 0.3.0 (current)`.
+  The global `opencode.jsonc` plugin list uses the pinned npm entry `opencode-prompt-fixer@0.3.0` instead of the local
+  project path (same npm-install scheme as `opencode-model-health@1.3.3`, `opencode-go-usage-pin@1.0.4`,
+  `opencode-ab-lab@0.3.5`).
+- npm package `opencode-prompt-fixer@0.1.1`: previous published version (2026-12-22 `15:21:35Z`), verified in an
+  isolated OpenCode profile with CLI 2.6.7 (`opencode plugin add opencode-prompt-fixer@0.1.1` → `plugin list` →
+  `u-prompt-fixer  0.1.1  opencode-prompt-fixer@0.1.1`, `plugin check` → `current`).
 - Install with an `opencode` CLI 2.6.6+:
-  `opencode plugin add opencode-prompt-fixer@0.1.1` (npm, published) or
+  `opencode plugin add opencode-prompt-fixer@0.3.0` (npm, `latest`, published) or
   `opencode plugin add github:sunpole/opencode-prompt-fixer` / `#v0.3.0` (GitHub). GitHub installation was verified in
   an isolated profile with CLI 2.6.7 (0.1.0/0.1.1): `u-prompt-fixer` loaded, the prompt hook delivered the corrected
-  prompt; npm installation of `0.1.1` was verified in an isolated profile (see above).
+  prompt; npm installation of `0.1.1` was verified in an isolated profile and `0.3.0` in the active CLI profile (above).
 - Local install scripts: `scripts/install.ps1` (Windows) and `scripts/install.sh` (macOS/Linux) copy the package and
   its runtime dependencies (`nspell`, `dictionary-ru`, `is-buffer`) to
   `~/.config/opencode/plugins/opencode-prompt-fixer` (`%USERPROFILE%\.config\opencode\plugins\opencode-prompt-fixer` on
@@ -92,8 +93,9 @@ Release tags must be `v<version>` and match `package.json` (`version`).
       typing (focus kept, Enter applies), «Применить свой» / «Запомнить» work, «Скрыть панель» closes the side panel,
       command `Prompt Fixer: показать / скрыть панель` toggles it, `showBar` toggle hides/returns the composer bar,
       `чтото → что-то` is the top candidate, loaded dictionaries appear on the Check tab.
-- [ ] Owner publishes `0.3.0` to npm (2FA), verifies `opencode plugin add opencode-prompt-fixer@0.3.0`, and updates the
-      "Current state" section; the published `0.1.1` predates 0.2.0/0.3.0.
+- [x] Owner published `0.3.0` to npm (2FA) on 2026-12-22 at `16:39:32Z`; `opencode plugin add
+      opencode-prompt-fixer@0.3.0` verified (`u-prompt-fixer 0.3.0`, `plugin check` current); the published `0.1.1`
+      predates 0.2.0/0.3.0 and `0.2.0` was never published.
 - [ ] `scripts/install.sh` on macOS/Linux (only `install.ps1` was exercised on Windows in an isolated `XDG_CONFIG_HOME`).
 - [ ] Compatibility with the then-current OpenCode Desktop / server release on each release (0.3.0 RPC verified
       against OpenCode 2.6.6 server and CLI 2.6.7; Desktop window itself — UNKNOWN).

@@ -8,14 +8,15 @@ details panel (which you can hide), custom variants, multi-step undo/redo, send 
 GitHub/npm.**
 
 Статус: **0.3.0, публичный релиз** — GitHub: <https://github.com/sunpole/opencode-prompt-fixer> (теги и релизы
-`v0.1.0`, `v0.1.1`, `v0.2.0`, `v0.3.0`). npm: `opencode-prompt-fixer@0.1.1` опубликован владельцем 22.12.2026 и проверен
-установкой в изолированный профиль OpenCode 2.6.7 (`u-prompt-fixer 0.1.1`); пакет **0.3.0** подготовлен (0.2.0 в npm
-не публиковалась), его публикация требует подтверждения 2FA владельцем (`npm publish --access public`, см.
-`PUBLISHING.md`). Проверено: **44/44** автотеста (27 движок + 17 GUI), живой RPC 0.3.0 на OpenCode 2.6.6 (`status`,
-`analyze`, `history`, словарные модули проекта), живой hook с файлом слов и историей автоисправлений, установка из npm
-(0.1.1) и из GitHub (0.1.1) в изолированных профилях CLI 2.6.7. GUI-часть проверена mock-хостом OpenCode Desktop
-(contract 1.22); визуальное подтверждение в окне Desktop — за пользователем. Чек-лист публикации — `PUBLISHING.md`,
-проверки — `docs/VERIFICATION.md`, словари — `docs/DICTIONARIES.md`.
+`v0.1.0`, `v0.1.1`, `v0.2.0`, `v0.3.0`). npm: **`opencode-prompt-fixer@0.3.0` опубликован владельцем 22.12.2026 16:39Z**
+(`latest` = `0.3.0`; 0.1.1 опубликован ранее, 0.2.0 в npm не публиковалась; 25 файлов, shasum
+`e67a008a75ee22cb2c194abff2e6d8a992f96331`). Установка `opencode plugin add opencode-prompt-fixer@0.3.0` проверена:
+`opencode plugin list` → `u-prompt-fixer 0.3.0 opencode-prompt-fixer@0.3.0`, `opencode plugin check` → `current`.
+Проверено: **44/44** автотеста (27 движок + 17 GUI), живой RPC 0.3.0 на OpenCode 2.6.6 (`status`, `analyze`, `history`,
+словарные модули проекта), живой hook с файлом слов и историей автоисправлений, установка из npm (0.1.1 в изолированном
+профиле, 0.3.0 в глобальном конфиге) и из GitHub (0.1.1) в изолированных профилях CLI 2.6.7. GUI-часть проверена
+mock-хостом OpenCode Desktop (contract 1.22); визуальное подтверждение в окне Desktop — за пользователем. Чек-лист
+публикации — `PUBLISHING.md`, проверки — `docs/VERIFICATION.md`, словари — `docs/DICTIONARIES.md`.
 
 OpenCode и OpenCode Desktop развивает команда OpenCode ([opencode.ai](https://opencode.ai)); это неофициальный
 community-плагин, не связанный с командой OpenCode и не одобренный ею.
@@ -115,7 +116,7 @@ community-плагин, не связанный с командой OpenCode и 
 
 Требования: OpenCode Desktop 2.6.6+ (GUI-контракт 1.22) или сервер OpenCode 2.6.6+ с API плагинов 2.5+; Node.js 20+ — только для тестов. Для `opencode plugin add` нужен CLI 2.6.6+ (на Windows он входит в OpenCode Desktop: `%LOCALAPPDATA%\Programs\ai.opencode.desktop\opencode-cli.exe`).
 
-1. **npm:** `opencode plugin add opencode-prompt-fixer@0.1.1` — опубликованная версия (проверена в изолированном профиле OpenCode 2.6.7). Версия `0.3.0` появится в npm после `npm publish --access public` владельцем (см. `PUBLISHING.md`; 0.2.0 в npm не публиковалась).
+1. **npm:** `opencode plugin add opencode-prompt-fixer@0.3.0` — опубликованная версия (`latest` = 0.3.0; проверено: `plugin list` → `u-prompt-fixer 0.3.0`, `plugin check` → `current`; 0.2.0 в npm не публиковалась, 0.1.1 — предыдущая).
 2. **GitHub:** `opencode plugin add github:sunpole/opencode-prompt-fixer` (закрепить релиз: `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.3.0`). Установка из GitHub проверена в изолированном профиле CLI 2.6.7.
 3. **Локально из репозитория:** `git clone https://github.com/sunpole/opencode-prompt-fixer.git`, затем `npm install` и один из вариантов:
    - `./scripts/install.ps1` (Windows) или `sh scripts/install.sh` (macOS/Linux) — копирует `src`, `gui`, `data`, `package.json` и рантайм-зависимости `nspell`, `dictionary-ru`, `is-buffer` в `~/.config/opencode/plugins/opencode-prompt-fixer`; удаление — `-Uninstall` / `--uninstall`;
@@ -151,7 +152,7 @@ community-плагин, не связанный с командой OpenCode и 
 - `npm test` — **44/44 PASS**: 27 тестов `test/core.test.mjs` (реальный словарь: опечатки, варианты для `видет` с `видит`/`ведёт`, бренды, `-тся/-ться`, `чтото → что-то` и частицы, свой вариант, словарные модули: wordlist по пути и автопапка проекта, раскладка, слитно/раздельно, повторы, пробелы, запятые, вводные, защищённые области, лимиты, применение правок) и 17 тестов `test/gui.test.mjs` (mock-хост GUI: слот `composer.before`, постоянная панель и её скрытие, «Скрыть полосу», разбор по одной, «Исправить всё», «Спрашивать/Авто» с `resolve`, свой вариант без сброса при вводе и Enter, запоминание/удаление, многошаговая отмена и повтор, история hook и возврат исходного текста, счётчик `N из M`, устаревшая правка, toggle, словарь/настройки/модули в панели, локали RU/EN, манифест, RPC-контракт v2, статический запрет сети/процессов/eval).
 - Живой OpenCode 2.6.6 (0.3.0): `status` → `version 0.3.0, rpcVersion 2`, `dictionary.modules` содержит `dictionary-ru@3` и автопапку проекта; `analyze("чтото и ктото и коечто")` → `что-то`, `кто-то`, `кое-что`; в проекте `pf-live-030` с `.opencode/prompt-fixer-dictionaries/extra/words.txt` (`прогрмма`, `моёслово`) `status` показывает модуль `extra` (2 слова), а `analyze("прогрмма и превет")` находит только `превет → привет`; `opencode run` доставил `прогрмма и моёслово` без изменений.
 - Живой hook (0.2.0): `opencode run` в проекте с `.opencode/prompt-fixer-words.txt` (`моёслово`, `виндовс => Винда`) на «превет ,как дела? виндовс и опенкод и моёслово и нпм» → модель получила «привет, как дела? Винда и OpenCode и моёслово и npm»; RPC `history` вернул запись `applied: 5`.
-- Установка: `opencode plugin add opencode-prompt-fixer@0.1.1` в изолированном профиле CLI 2.6.7 → `plugin list` показывает `u-prompt-fixer 0.1.1 opencode-prompt-fixer@0.1.1`, `plugin check` — current; GitHub-установка проверена ранее в изолированном профиле (0.1.0/0.1.1).
+- Установка: `opencode plugin add opencode-prompt-fixer@0.3.0` → `plugin list` показывает `u-prompt-fixer 0.3.0 opencode-prompt-fixer@0.3.0`, `plugin check` — current; ранее 0.1.1 проверен в изолированном профиле CLI 2.6.7, GitHub-установка (0.1.0/0.1.1) — в изолированных профилях.
 - Визуальная проверка в окне OpenCode Desktop (полоса, панель, вкладки, поле «Свой вариант») — **не выполнялась** (нужно подтверждение GUI-части и ручной просмотр владельцем).
 
 ### Лицензия и данные
@@ -170,7 +171,7 @@ community-плагин, не связанный с командой OpenCode и 
 - **Side panel** `Prompt Fixer` (470, tabs Check / History / Dictionary / Settings) with a «Скрыть панель» button, command `Prompt Fixer: показать / скрыть панель`, details/candidates/dictionary modules, edit history with snapshot restore, hook send history with «Вернуть исходный текст», custom words/fixes, settings (including `showBar`).
 - **Server part** `u-prompt-fixer` (`src/index.ts`): RPC v2 `status` / `analyze` (+ `customFixes`) / `resolve` / `history`; optional `session.hook("prompt")` fixes confident issues before admission and keeps the last 20 send fixes in server process memory per project (never written to disk/logs, cleared on restart; available only via the authenticated local RPC). Options: `autoFixOnSend` (`true`), `fixAmbiguous` (`false`), `preload` (`true`), `customFixes`, `dictionaries`.
 - **Privacy:** prompt text is never logged or written to disk; GUI edit history lives in window memory (≤ 30); hook send history lives in server memory (≤ 20 per project); only Auto `resolve` sends up to 4000 chars + candidates via OpenCode's `experimental.generate.text`. No network calls, no child processes, no `eval` in plugin code. Auto-discovered dictionary folders are data-only; explicit JS modules are trusted code like any npm dependency.
-- **Install:** `opencode plugin add opencode-prompt-fixer@0.1.1` (npm, published and verified in an isolated OpenCode 2.6.7 profile; 0.3.0 awaits the owner's npm publish) or `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.3.0` (GitHub), or clone + `npm install` + `scripts/install.ps1` / `scripts/install.sh`, or a local path in `plugins`. Approve the GUI part in Desktop when asked; reload the Desktop window after updating the plugin.
+- **Install:** `opencode plugin add opencode-prompt-fixer@0.3.0` (npm, published 2026-12-22; `plugin list` shows `u-prompt-fixer 0.3.0 opencode-prompt-fixer@0.3.0`, `plugin check` current; 0.1.1 was the previous npm release, 0.2.0 was never published) or `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.3.0` (GitHub), or clone + `npm install` + `scripts/install.ps1` / `scripts/install.sh`, or a local path in `plugins`. Approve the GUI part in Desktop when asked; reload the Desktop window after updating the plugin.
 - **Tests:** `npm test` — 44/44 pass (27 engine + 17 GUI mock-host/manifest/RPC/static checks). Live 0.3.0 RPC on OpenCode 2.6.6: `status` 0.3.0/rpcVersion 2, `analyze("чтото и ктото и коечто")` → `что-то`, `кто-то`, `кое-что`; project auto-folder module loaded and used in live RPC/hook. Visual check in a real Desktop window — UNKNOWN (user).
 - **Links:** <https://github.com/sunpole/opencode-prompt-fixer> · release `v0.3.0` · `PUBLISHING.md` · `docs/VERIFICATION.md` · `docs/DICTIONARIES.md`.
 - **License:** MIT code; frequency lists CC BY-SA 4.0 (FrequencyWords); base dictionary `dictionary-ru` BSD-3-Clause; third-party dictionary modules keep their own licenses.

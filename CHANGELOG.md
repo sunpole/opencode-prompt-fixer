@@ -13,6 +13,7 @@ All notable changes to `opencode-prompt-fixer` are recorded here.
   - module formats: `{ aff, dic }` (Hunspell), `{ words }` / default array of words, or `{ correct, suggest }` spell object; word-list modules are merged into the spelling dictionary, Hunspell modules add a second checker; suggestions aggregate from all loaded dictionaries;
   - `status`/panel show loaded modules (`dictionary.modules`) and `moduleErrors`; failures do not break the base dictionary.
 - Docs: `docs/DICTIONARIES.md` (module formats, GitHub install, auto-folder), README/SECURITY/PUBLISHING/VERIFICATION updated.
+- **Published:** npm `opencode-prompt-fixer@0.3.0` published 2026-12-22 16:39Z (25 files, 995985 B packed / 1607599 B unpacked, shasum `e67a008a75ee22cb2c194abff2e6d8a992f96331`; `latest` = `0.3.0`; 0.2.0 was never published).
 - **Tests:** 44/44 PASS (27 engine + 17 GUI: hyphen particles, word-list module by path, auto-discovered project folder, missing module error, «чтото → что-то» in GUI, custom input without reset, Enter submit, panel close/toggle, `showBar`, loaded dictionaries in panel).
 
 ## 0.2.0 — 2026-12-22

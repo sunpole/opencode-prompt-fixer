@@ -1,10 +1,18 @@
 # Verification record — Prompt Fixer (0.1.0 → 0.3.0)
 
 Date: 2026-12-22. Environment: Windows 11, Node.js v26.14.0, npm 11.21.3, OpenCode 2.6.6 (server and Desktop-bundled
-CLI 2.6.7), OpenCode Desktop 2.6.6, model `opencode-go/deepseek-v4.1-flash`. Plugin version **0.2.0**
-(`v0.2.0` tag; previous tags `v0.1.0`, `v0.1.1`). Earlier 0.1.x checks are kept at the bottom for history.
+CLI 2.6.7), OpenCode Desktop 2.6.6, model `opencode-go/deepseek-v4.1-flash`. Plugin version **0.3.0**
+(`v0.3.0` tag; previous tags `v0.1.0`, `v0.1.1`, `v0.2.0`). Earlier 0.1.x/0.2.0 checks are kept below for history.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.3.0 — npm publication and active install
+
+| Check | Status | Evidence |
+|---|---|---|
+| npm `opencode-prompt-fixer@0.3.0` | PASS | owner published 2026-12-22 16:39:32Z; registry `latest` = 0.3.0 (`versions: 0.0.0-stage, 0.1.1, 0.3.0`; 0.2.0 never published); 25 files, 995985 B packed / 1607599 B unpacked, shasum `e67a008a75ee22cb2c194abff2e6d8a992f96331`, integrity `sha512-0N6orMtj+g0uzZ+fsQPTMtaDHqvvAGrWqn3mqDnKrn04XETl5UR9zyRd3Mw+jHjP4+n8FjBPO83YtKb9JQ9Xdg==` |
+| Active profile install from npm | PASS | CLI 2.6.7: `opencode plugin add opencode-prompt-fixer@0.3.0` → `opencode plugin list` shows `u-prompt-fixer 0.3.0 opencode-prompt-fixer@0.3.0`; `opencode plugin check` → `u-prompt-fixer 0.3.0 (current)`; global `opencode.jsonc` plugins now pin npm entries `opencode-model-health@1.3.3`, `opencode-go-usage-pin@1.0.4`, `opencode-ab-lab@0.3.5`, `opencode-prompt-fixer@0.3.0` (local project path removed) |
+| Visual Desktop window | UNKNOWN | The npm-installed GUI part still needs an owner reload/visual check in the live Desktop 2.6.6 window |
 
 ## 0.3.0 — automated tests
 
@@ -12,7 +20,7 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 |---|---|---|
 | `npm test` | PASS | **44/44**: 27 engine tests (`test/core.test.mjs`) + 17 GUI/mock-host/manifest/RPC/static-guard tests (`test/gui.test.mjs`) |
 | `npm run version:check` | PASS | `package.json` 0.3.0 = `src/core.mjs` `VERSION` = `gui/plugin.toml` = `CHANGELOG.md` |
-| `npm pack --dry-run` | PASS | 25 files, 995875 B packed / 1607572 B unpacked (shasum aa067714aca07af83376994eefe516bbe4fe62ba) |
+| `npm pack --dry-run` / published tarball | PASS | 25 files, 995985 B packed / 1607599 B unpacked; published `dist.shasum` `e67a008a75ee22cb2c194abff2e6d8a992f96331` (matches the pre-publish pack) |
 | Static guard / locales | PASS | no network/process/eval patterns in `src/*` and `gui/init.js`; 136 keys in both `ru.json` and `en.json`, equal sets; all literal and dynamic keys exist |
 | `node --check` | PASS | `src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`, `gui/init.js` parse |
 
@@ -79,7 +87,7 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 | Check | Status | Evidence |
 |---|---|---|
 | npm `opencode-prompt-fixer@0.1.1` | PASS | owner published 2026-12-22 15:21Z; isolated profile `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-iso-npm` (CLI 2.6.7, port 28996): `opencode plugin add opencode-prompt-fixer@0.1.1` → installed; `plugin list` → `u-prompt-fixer  0.1.1  opencode-prompt-fixer@0.1.1`; `plugin check` → `u-prompt-fixer 0.1.1 (current)`; isolated service stopped |
-| npm `opencode-prompt-fixer@0.2.0` | UNKNOWN (pending owner) | Not published at the time of writing (`npm view opencode-prompt-fixer version` → `0.1.1`, `versions: 0.0.0-stage, 0.1.1`) — `npm publish --access public` needs the owner's browser OTP (`EOTP` in the agent shell); tarball ready (see pack line above). Owner runs the publish and checks `opencode plugin add opencode-prompt-fixer@0.2.0` |
+| npm `opencode-prompt-fixer@0.2.0` | NOT PUBLISHED | Superseded by `0.3.0` (0.2.0 was never published to npm; registry versions are `0.0.0-stage, 0.1.1, 0.3.0`) |
 | GitHub install (0.1.x) | PASS | isolated profile CLI 2.6.7 `pf-iso-gh`, port 28995: `opencode plugin add github:sunpole/opencode-prompt-fixer`; `plugin list` → `u-prompt-fixer bea2e8e github:sunpole/opencode-prompt-fixer`; `opencode run` delivered the corrected prompt; dependencies `nspell`, `dictionary-ru`, `is-buffer` installed by the package manager |
 | `scripts/install.ps1` | PASS | isolated `XDG_CONFIG_HOME`: copies `src`, `gui`, `data` and runtime dependencies; dictionary loads from the installed copy |
 | `scripts/install.sh` | UNKNOWN | Not run on macOS/Linux in this environment |
