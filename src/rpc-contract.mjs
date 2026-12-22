@@ -1,8 +1,8 @@
 // RPC-контракт opencode-prompt-fixer (id: "u-prompt-fixer").
 // Чистые данные без зависимостей: используется в src/rpc.ts, src/index.ts и тестах.
 export const RPC_ID = "u-prompt-fixer"
-export const RPC_VERSION = 1
-export const RPC_METHODS = ["status", "analyze", "resolve"]
+export const RPC_VERSION = 2
+export const RPC_METHODS = ["status", "analyze", "resolve", "history"]
 
 const EMPTY_INPUT = { type: "object", additionalProperties: false }
 const OBJECT_OUTPUT = { type: "object" }
@@ -18,8 +18,31 @@ export const RPC_DEFINITION = {
           text: { type: "string", maxLength: 20000 },
           maxIssues: { type: "number", minimum: 1, maximum: 200 },
           extraWords: { type: "array", items: { type: "string", maxLength: 64 }, maxItems: 300 },
+          customFixes: {
+            type: "array",
+            maxItems: 100,
+            items: {
+              type: "object",
+              properties: {
+                from: { type: "string", minLength: 1, maxLength: 64 },
+                to: { type: "string", minLength: 1, maxLength: 64 },
+              },
+              required: ["from", "to"],
+              additionalProperties: false,
+            },
+          },
         },
         required: ["text"],
+        additionalProperties: false,
+      },
+      output: OBJECT_OUTPUT,
+    },
+    history: {
+      input: {
+        type: "object",
+        properties: {
+          limit: { type: "number", minimum: 1, maximum: 20 },
+        },
         additionalProperties: false,
       },
       output: OBJECT_OUTPUT,

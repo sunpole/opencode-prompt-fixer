@@ -35,24 +35,53 @@ function cleanWords(list, max = 300) {
   return out
 }
 
-/** Слова из <project>/.opencode/prompt-fixer-words.txt (по одному в строке, # — комментарий). */
-async function readProjectWords(directory) {
-  if (!directory || typeof directory !== "string") return []
+/** Пользовательские замены из RPC/options: [{ from, to }], слово-цель без пробелов, до 64 символов. */
+function cleanFixes(list, max = 100) {
+  if (!Array.isArray(list)) return []
+  const out = []
+  const seen = new Set()
+  for (const item of list) {
+    if (!item || typeof item !== "object") continue
+    const from = String(item.from == null ? "" : item.from).trim().toLowerCase().slice(0, 64)
+    const to = String(item.to == null ? "" : item.to).trim().slice(0, 64)
+    if (!from || !to || /\s/.test(from) || seen.has(from)) continue
+    seen.add(from)
+    out.push({ from, to })
+    if (out.length >= max) break
+  }
+  return out
+}
+
+/**
+ * Файл проекта <project>/.opencode/prompt-fixer-words.txt (строки, # — комментарий):
+ *   слово            — разрешённое слово;
+ *   слово => замена  — своя замена (например, «виндовс => Windows»).
+ */
+async function readProjectFile(directory) {
+  const empty = { words: [], fixes: [] }
+  if (!directory || typeof directory !== "string") return empty
   try {
     const file = path.join(directory, ".opencode", "prompt-fixer-words.txt")
     const stat = await fs.stat(file).catch(() => null)
-    if (!stat || !stat.isFile() || stat.size > 64 * 1024) return []
+    if (!stat || !stat.isFile() || stat.size > 64 * 1024) return empty
     const text = await fs.readFile(file, "utf8")
-    const out = []
+    const words = []
+    const fixes = []
     for (const raw of text.split(/\r?\n/)) {
       const line = raw.trim()
       if (!line || line.startsWith("#")) continue
-      out.push(line.slice(0, 64))
-      if (out.length >= 300) break
+      if (line.includes("=>")) {
+        const i = line.indexOf("=>")
+        const from = line.slice(0, i).trim().toLowerCase().slice(0, 64)
+        const to = line.slice(i + 2).trim().slice(0, 64)
+        if (from && to && !/\s/.test(from) && fixes.length < 100 && !fixes.some((f) => f.from === from)) fixes.push({ from, to })
+        continue
+      }
+      if (words.length < 300) words.push(line.slice(0, 64))
     }
-    return out
+    return { words, fixes }
   } catch {
-    return []
+    return empty
   }
 }
 
@@ -63,6 +92,17 @@ export default Plugin.define({
     const autoFixOnSend = options.autoFixOnSend !== false
     const fixAmbiguous = options.fixAmbiguous === true
     const preload = options.preload !== false
+    const optionFixes = cleanFixes(options.customFixes)
+
+    // История автоисправлений hook при отправке — только в памяти сервера (не пишется на диск и в лог).
+    // Нужна GUI-панели, чтобы показать, что именно изменено перед отправкой, и вернуть исходный текст.
+    const HISTORY_MAX = 20
+    const fixHistory = []
+    let historySeq = 0
+    function pushFixHistory(entry) {
+      fixHistory.unshift(entry)
+      if (fixHistory.length > HISTORY_MAX) fixHistory.length = HISTORY_MAX
+    }
 
     let dictPromise = null
     function getDict() {
@@ -102,6 +142,8 @@ export default Plugin.define({
         dictionary: meta,
         autoFixOnSend,
         fixAmbiguous,
+        customFixes: optionFixes.length,
+        historyCount: fixHistory.length,
       }
     }
 
@@ -116,6 +158,7 @@ export default Plugin.define({
         freq: dict.freq,
         commonEn: dict.commonEn,
         extraWords: cleanWords(input && input.extraWords),
+        customFixes: cleanFixes(input && input.customFixes),
         maxIssues: clampInt(input && input.maxIssues, 1, 200, 60),
       })
       return { ok: true, version: VERSION, ...result }
@@ -211,6 +254,15 @@ export default Plugin.define({
       }
     }
 
+    async function handleHistory(input) {
+      const limit = clampInt(input && input.limit, 1, HISTORY_MAX, 10)
+      return {
+        ok: true,
+        entries: fixHistory.slice(0, limit),
+        max: HISTORY_MAX,
+      }
+    }
+
     const rpcHandlers = {
       async status() {
         return handleStatus()
@@ -225,6 +277,9 @@ export default Plugin.define({
       },
       async resolve(input) {
         return handleResolve(input)
+      },
+      async history(input) {
+        return handleHistory(input)
       },
     }
 
@@ -251,18 +306,34 @@ export default Plugin.define({
           try {
             const dict = await getDict()
             const dir = ctx.location && ctx.location.directory ? ctx.location.directory : ""
-            const extraWords = await readProjectWords(dir)
+            const project = await readProjectFile(dir)
+            const fixes = [...optionFixes, ...project.fixes].filter((f, i, arr) => arr.findIndex((x) => x.from === f.from) === i)
             const res = analyze(text, {
               spell: dict.spell,
               freq: dict.freq,
               commonEn: dict.commonEn,
-              extraWords,
+              extraWords: project.words,
+              customFixes: fixes,
               maxIssues: 80,
             })
             if (!res.issues.length) return
             const applied = applyIssues(text, res.issues, { includeAmbiguous: fixAmbiguous })
             if (applied.applied > 0 && applied.text !== text) {
               event.prompt.text = applied.text
+              pushFixHistory({
+                id: "h" + ++historySeq,
+                at: Date.now(),
+                source: "hook",
+                applied: applied.applied,
+                before: text,
+                after: applied.text,
+                changes: (Array.isArray(applied.items) ? applied.items : []).slice(0, 40).map((it) => ({
+                  original: it.original,
+                  replacement: it.value,
+                  rule: it.rule,
+                  kind: it.kind,
+                })),
+              })
               console.log(PREFIX, `auto-fixed ${applied.applied} issue(s) on send`)
             }
           } catch (e) {

@@ -29,11 +29,15 @@ function makeUi() {
   for (const t of [
     "box", "row", "col", "text", "badge", "button", "iconButton", "spacer", "tabs", "collapsible",
     "field", "markdown", "progressBar", "icon", "surface", "frame", "segmented", "switch", "divider",
-    "slider", "input", "rich", "shimmer",
+    "slider", "rich", "shimmer",
   ]) {
     ui[t] = (a, b, c) => {
-      if ((t === "text" || t === "badge" || t === "markdown" || t === "icon") && typeof a === "string") {
+      if ((t === "text" || t === "markdown" || t === "icon") && typeof a === "string") {
         return makeNode(t, b || {}, [a])
+      }
+      if (t === "badge") {
+        if (typeof a === "string") return makeNode(t, b || {}, [a])
+        if (a && typeof a === "object") return makeNode(t, a, [String(a.text == null ? "" : a.text)])
       }
       if (t === "segmented" || t === "switch" || t === "slider") return makeNode(t, a || {}, [])
       return makeNode(t, typeof a === "object" && a !== null ? a : b || {}, Array.isArray(b) ? b : c || [])
@@ -44,13 +48,18 @@ function makeUi() {
   return ui
 }
 
-/** Загружает gui/init.js как CommonJS с mock-хостом OpenCode Desktop (contract 1.22). */
+/** Загружает gui/init.js как CommonJS в mock-хост OpenCode Desktop (contract 1.22). */
 function createHarness() {
   let setupFn = null
   let slotSpec = null
+  let panelSpec = null
   const commands = []
   const rpcLog = []
+  const layoutOpens = []
+  const hookEntries = []
+  const editors = []
   let resolvePick = null
+  let locale = "ru"
   const ui = makeUi()
 
   const composerHandlers = []
@@ -65,18 +74,66 @@ function createHarness() {
   const storeData = new Map()
   let signalVer = 0
 
+  function makeEditor(initial) {
+    let value = String(initial == null ? "" : initial)
+    const handlers = []
+    let ver = 0
+    return {
+      Text: () => value,
+      SetText: (t) => {
+        value = String(t == null ? "" : t)
+        ver++
+        for (const fn of handlers.slice()) fn(value)
+      },
+      Insert: (t) => {
+        value += String(t == null ? "" : t)
+        ver++
+        for (const fn of handlers.slice()) fn(value)
+      },
+      Undo: () => {},
+      Redo: () => {},
+      Version: () => ver,
+      Focus: () => {},
+      Blur: () => {},
+      Focused: () => false,
+      Changed: { Connect: (fn) => handlers.push(fn) },
+    }
+  }
+
   const ctx = {
     CreateSignal: () => ({ Version: () => signalVer, Fire: () => { signalVer++ } }),
+    CreateEditor: (initial) => {
+      const ed = makeEditor(initial)
+      editors.push(ed)
+      return ed
+    },
     BindHotState: () => {},
     GetService: (name) => {
-      if (name === "I18n") return { T: (k, params) => (ru[k] || k).replace(/\{\{(\w+)\}\}/g, (_, p) => (params && params[p] !== undefined ? String(params[p]) : "")), Locale: () => ({ id: "ru" }), Changed: { Connect: (fn) => i18nHandlers.push(fn) } }
+      if (name === "I18n") {
+        return {
+          T: (k, params) => {
+            const dictI18n = locale === "en" ? en : ru
+            const tpl = dictI18n[k] != null ? dictI18n[k] : k
+            return String(tpl).replace(/\{\{(\w+)\}\}/g, (_, p) => (params && params[p] !== undefined ? String(params[p]) : ""))
+          },
+          Locale: () => ({ id: locale }),
+          Changed: { Connect: (fn) => i18nHandlers.push(fn) },
+        }
+      }
       if (name === "Server") {
         return {
           RpcAsync: async (id, method, input) => {
             rpcLog.push({ id, method, input })
             if (id !== RPC_ID) return { ok: false, status: 404, error: "bad rpc id" }
             if (method === "analyze") {
-              const res = analyze(input.text, { spell: dict.spell, freq: dict.freq, commonEn: dict.commonEn, extraWords: input.extraWords || [], maxIssues: input.maxIssues || 40 })
+              const res = analyze(input.text, {
+                spell: dict.spell,
+                freq: dict.freq,
+                commonEn: dict.commonEn,
+                extraWords: input.extraWords || [],
+                customFixes: input.customFixes || [],
+                maxIssues: input.maxIssues || 40,
+              })
               return { ok: true, json: { output: { ok: true, version: "test", ...res } } }
             }
             if (method === "resolve") {
@@ -86,6 +143,27 @@ function createHarness() {
                 else choices[it.id] = 0
               }
               return { ok: true, json: { output: { ok: true, choices } } }
+            }
+            if (method === "history") {
+              const limit = Number(input && input.limit) || 10
+              return { ok: true, json: { output: { ok: true, entries: hookEntries.slice(0, limit), max: 20 } } }
+            }
+            if (method === "status") {
+              return {
+                ok: true,
+                json: {
+                  output: {
+                    ok: true,
+                    version: "0.2.0-test",
+                    rpcVersion: RPC_VERSION,
+                    dictionaryLoaded: true,
+                    dictionary: { ruWords: 30000, enWords: 5000, dictionary: "dictionary-ru@3" },
+                    autoFixOnSend: true,
+                    fixAmbiguous: false,
+                    historyCount: hookEntries.length,
+                  },
+                },
+              }
             }
             return { ok: true, json: { output: { ok: true } } }
           },
@@ -116,6 +194,7 @@ function createHarness() {
         }
       }
       if (name === "Theme") return { Current: () => ({ id: "dark", scheme: "dark" }), Changed: { Connect: (fn) => themeHandlers.push(fn) } }
+      if (name === "Layout") return { OpenPanel: (id, opts) => layoutOpens.push({ id, opts }) }
       if (name === "Store") {
         return {
           Value: (name, initial) => {
@@ -135,6 +214,7 @@ function createHarness() {
       return {}
     },
     AddSlot: (spec) => { slotSpec = spec },
+    AddPanel: (spec) => { panelSpec = spec },
     AddCommand: (spec) => { commands.push(spec) },
     Disposing: { Connect: () => {} },
   }
@@ -166,10 +246,14 @@ function createHarness() {
     Module._load = originalLoad
   }
 
-  const view = { Memo: (_k, _v, fn) => fn(), Handler: (fn) => fn }
-  const render = (props = { draft: true }) => {
-    assert.ok(slotSpec, "слот зарегистрирован")
+  const view = { Memo: (_k, _v, fn) => fn(), Handler: (fn) => fn, dark: true, reducedMotion: false }
+  const render = (props = { draft: true, sessionId: "ses1" }) => {
+    assert.ok(slotSpec, "слот не зарегистрирован")
     return slotSpec.render(view, props)
+  }
+  const renderPanel = (props = { sessionId: "ses1" }) => {
+    assert.ok(panelSpec, "панель не зарегистрирована")
+    return panelSpec.render(view, props)
   }
   const allNodes = (node, out = []) => {
     if (!node || typeof node !== "object") return out
@@ -177,7 +261,7 @@ function createHarness() {
     for (const kid of node.kids || []) allNodes(kid, out)
     return out
   }
-  const textOf = (node) => allNodes(node).filter((n) => n.type === "text" && typeof n.kids[0] === "string").map((n) => n.kids[0]).join(" | ")
+  const textOf = (node) => allNodes(node).filter((n) => (n.type === "text" || n.type === "badge") && typeof n.kids[0] === "string").map((n) => n.kids[0]).join(" | ")
   const find = (node, pred) => allNodes(node).find(pred)
   const byKey = (node, key) => find(node, (n) => n.props && n.props.key === key)
   const buttonByKey = (node, key) => find(node, (n) => n.type === "button" && n.props && n.props.key === key)
@@ -187,6 +271,15 @@ function createHarness() {
     composerState.text = text
     for (const fn of composerHandlers.slice()) fn(text)
   }
+  function submit() {
+    for (const fn of submittedHandlers.slice()) fn()
+  }
+  function panelTab(tab) {
+    const tree = renderPanel()
+    const tabs = byKey(tree, "pfp:tabs")
+    if (tabs && tabs.props.onChange) tabs.props.onChange({ value: tab })
+    return renderPanel()
+  }
   async function settle(ms = 35) {
     await sleep(ms)
     return render()
@@ -195,118 +288,186 @@ function createHarness() {
     try { if (typeof cleanup === "function") cleanup() } catch {}
     globalThis.task = originalTask
   }
-  return { ctx, ui, slotSpec, commands, rpcLog, render, textOf, allNodes, find, byKey, buttonByKey, buttonByText, typeText, settle, composerState, setResolvePick: (fn) => { resolvePick = fn }, storeData, storeSet: (name, value) => { storeData.set(name, value); for (const fn of storeHandlers.slice()) fn(value) }, restore }
+  return {
+    ctx, ui, slotSpec, panelSpec, commands, rpcLog, layoutOpens, hookEntries, editors,
+    render, renderPanel, panelTab, textOf, allNodes, find, byKey, buttonByKey, buttonByText,
+    typeText, submit, settle, composerState,
+    setResolvePick: (fn) => { resolvePick = fn },
+    setLocale: (id) => { locale = id },
+    storeData,
+    storeSet: (name, value) => { storeData.set(name, value); for (const fn of storeHandlers.slice()) fn(value) },
+    restore,
+  }
 }
 
-test("GUI: слот composer.before, команда и локальные ключи", () => {
+test("GUI: слот composer.before, постоянная панель и команды", async () => {
   const h = createHarness()
   try {
     assert.equal(h.slotSpec.at, "composer.before")
     assert.equal(h.slotSpec.id, "prompt-fixer-bar")
     assert.ok(h.commands.some((c) => c.id === "toggle"))
+    assert.ok(h.commands.some((c) => c.id === "open-panel"))
+    assert.equal(h.panelSpec.id, "prompt-fixer")
+    assert.equal(h.panelSpec.width, 470)
+    assert.equal(typeof h.panelSpec.render, "function")
 
-    // одинаковый набор ключей в ru/en
-    assert.deepEqual(Object.keys(ru).sort(), Object.keys(en).sort())
-
-    // все литеральные ключи из init.js есть в локалях
-    const src = fs.readFileSync(guiPath, "utf8")
-    const literal = new Set()
-    for (const m of src.matchAll(/I18n\.T\(\s*"([^"]+)"/g)) literal.add(m[1])
-    for (const k of literal) {
-      if (k.endsWith(".")) continue // динамический префикс: "kind." + it.kind
-      assert.ok(ru[k], "нет ключа ru: " + k)
-    }
-    // динамические ключи
-    for (const kind of ["typo", "layout", "punct", "space", "split", "join", "repeat"]) assert.ok(ru["kind." + kind], "kind." + kind)
-    for (const hint of ["hint.modeAsk", "hint.modeAuto"]) assert.ok(ru[hint], hint)
-    for (const rule of ["rule.spelling", "rule.commaBefore", "rule.commaBut", "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin", "rule.repeatedWord", "rule.layout"]) {
-      assert.ok(ru[rule], rule)
-    }
-    assert.ok(ru["issue.position"] && ru["notice.fixed"] && ru["notice.askAmbiguous"])
+    // даже при пустом поле полоса видна и даёт вход в панель
+    const tree = await h.settle(15)
+    assert.ok(tree, "полоса показана и при пустом поле")
+    const txt = h.textOf(tree)
+    assert.ok(txt.includes("Проверка текста включена"), txt)
+    const open = h.byKey(tree, "pf:open-panel")
+    assert.ok(open && open.type === "button")
+    open.props.onPress()
+    assert.ok(h.layoutOpens.some((o) => o.id === "prompt-fixer"), "Layout.OpenPanel вызван")
+    const close = h.panelTab
+    const p = h.renderPanel()
+    assert.ok(h.textOf(p).includes("Prompt Fixer"))
+    const tabLabels = (h.byKey(p, "pfp:tabs").props.items || []).map((x) => x.label)
+    assert.deepEqual(tabLabels, ["Проверка", "История", "Словарь", "Настройки"])
+    void close
   } finally {
     h.restore()
   }
 })
 
-test("GUI: живая проверка, разбор по одной ошибке, применение и отмена", async () => {
+test("GUI: проверка, разбор по одной, применение, отмена и повтор", async () => {
   const h = createHarness()
   try {
-    await h.settle(10)
-    assert.equal(h.render(), null, "пустой композер — слота нет")
-
     h.typeText("превет ,как дела?")
     let tree = await h.settle()
-    assert.ok(tree, "слот появился")
+    assert.ok(tree)
     let text = h.textOf(tree)
-    assert.ok(text.includes("Найдено ошибок: 2"), "найдены 2 ошибки: " + text)
+    assert.ok(text.includes("Найдено ошибок: 2"), "найдено 2 ошибки: " + text)
 
-    // раскрываем список
+    // Разобрать → карточка и список
     const review = h.byKey(tree, "pf:review")
     assert.ok(review && review.type === "button")
     review.props.onPress()
     tree = h.render()
     text = h.textOf(tree)
-    assert.ok(text.includes("превет  →  привет"), "редактор показывает замену: " + text)
-    assert.ok(text.includes("Пункт 1 из 2"), "позиция в списке")
+    assert.ok(text.includes("превет  →  привет"), "первая находка: " + text)
+    assert.ok(text.includes("Пункт 1 из 2"), "номер в списке")
 
-    // применяем первую (опечатку)
+    // Применить первую (уверенную)
     const apply1 = h.byKey(tree, "pf:apply")
     assert.ok(apply1)
     apply1.props.onPress()
     assert.equal(h.composerState.text, "привет ,как дела?")
     tree = await h.settle()
     text = h.textOf(tree)
-    assert.ok(text.includes("Найдено ошибок: 1"), "остался пробел: " + text)
-    assert.ok(text.includes("Лишний пробел перед знаком препинания"), "описание пробела: " + text)
+    assert.ok(text.includes("Найдено ошибок: 1"), "осталась вторая: " + text)
+    assert.ok(text.includes("Исправлено: 1"), "уведомление об исправлении")
+    assert.ok(h.byKey(tree, "pf:undo"), "кнопка отмены доступна")
 
-    // отмена возвращает исходный текст
-    const undo = h.byKey(tree, "pf:undo")
-    assert.ok(undo, "кнопка отмены доступна")
-    undo.props.onPress()
+    // Отмена и повтор
+    h.byKey(tree, "pf:undo").props.onPress()
     assert.equal(h.composerState.text, "превет ,как дела?")
     tree = await h.settle()
     assert.ok(h.textOf(tree).includes("Найдено ошибок: 2"), "после отмены снова 2 ошибки")
+    h.byKey(tree, "pf:redo").props.onPress()
+    assert.equal(h.composerState.text, "привет ,как дела?")
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Найдено ошибок: 1"))
 
-    // применяем обе по очереди до чистого текста
-    for (let i = 0; i < 4; i++) {
-      const t = h.render()
-      if (h.textOf(t).includes("Ошибок не найдено")) break
-      const btn = h.byKey(t, "pf:apply")
-      if (!btn) break
-      btn.props.onPress()
-      await h.settle()
-    }
+    // Правим оставшееся (после повтора карточка может быть уже открыта)
+    if (!h.byKey(tree, "pf:apply")) h.byKey(tree, "pf:review").props.onPress()
+    tree = h.render()
+    h.byKey(tree, "pf:apply").props.onPress()
     assert.equal(h.composerState.text, "привет, как дела?")
-    assert.ok(h.textOf(h.render()).includes("Ошибок не найдено"))
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Ошибок не найдено"))
     assert.ok(h.rpcLog.every((c) => RPC_METHODS.includes(c.method)), "GUI вызывает только методы RPC-контракта")
   } finally {
     h.restore()
   }
 })
 
-test("GUI: режим «Спрашивать» — уверенные правки сразу, спорные через выбор варианта", async () => {
+test("GUI: «Исправить всё» в режиме «Спрашивать» и многошаговая отмена", async () => {
   const h = createHarness()
   try {
-    await h.settle(10)
     h.typeText("превет настроика")
     let tree = await h.settle()
     assert.ok(h.textOf(tree).includes("Найдено ошибок: 2"))
 
-    // «Исправить всё» в режиме ask: опечатка «превет» -> «привет», спорная «настроика» остаётся
+    // «Исправить всё» в ask: уверенный <превет> -> <привет>, спорная <настроика> остаётся
     h.byKey(tree, "pf:fix-all").props.onPress()
     assert.equal(h.composerState.text, "привет настроика")
     tree = await h.settle()
     const text = h.textOf(tree)
-    assert.ok(text.includes("Уверенные исправления внесены"), "сообщение о спорных: " + text)
+    assert.ok(text.includes("Спорные места требуют выбора"), "сообщение о спорных: " + text)
     assert.ok(text.includes("Выберите, что имелось в виду"), "подсказка выбора: " + text)
 
     const cand0 = h.byKey(tree, "pf:cand:0")
     const cand1 = h.byKey(tree, "pf:cand:1")
-    assert.ok(cand0 && cand1, "показаны варианты кандидатов")
+    assert.ok(cand0 && cand1)
     assert.equal(cand0.props.text, "настройка")
     assert.equal(cand1.props.text, "настроила")
     cand0.props.onPress()
     assert.equal(h.composerState.text, "привет настройка")
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Ошибок не найдено"))
+
+    // Две правки в истории: отменяем обе по очереди, затем повторяем
+    assert.ok(h.byKey(tree, "pf:undo"))
+    h.byKey(tree, "pf:undo").props.onPress()
+    assert.equal(h.composerState.text, "привет настроика")
+    tree = await h.settle()
+    assert.ok(h.byKey(tree, "pf:undo"), "есть ещё что отменять")
+    h.byKey(tree, "pf:undo").props.onPress()
+    assert.equal(h.composerState.text, "превет настроика")
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Найдено ошибок: 2"))
+    h.byKey(tree, "pf:redo").props.onPress()
+    assert.equal(h.composerState.text, "привет настроика")
+    tree = await h.settle()
+    h.byKey(tree, "pf:redo").props.onPress()
+    assert.equal(h.composerState.text, "привет настройка")
+    await h.settle()
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: бренды, грамматика и контекстные варианты", async () => {
+  const h = createHarness()
+  try {
+    h.typeText("он видет виндовс должна появится")
+    let tree = await h.settle(45)
+    let text = h.textOf(tree)
+    assert.ok(text.includes("Найдено ошибок: 3"), "три находки: " + text)
+
+    // Видим опечатку, затем бренд и грамматику в разборе
+    h.byKey(tree, "pf:review").props.onPress()
+    tree = h.render()
+    text = h.textOf(tree)
+    assert.ok(text.includes("видет  →"), "первая — опечатка: " + text)
+    h.byKey(tree, "pf:next").props.onPress()
+    text = h.textOf(h.render())
+    assert.ok(text.includes("Похоже на название"), "есть пояснение бренда: " + text)
+    assert.ok(text.includes("Windows"))
+    h.byKey(h.render(), "pf:next").props.onPress()
+    text = h.textOf(h.render())
+    assert.ok(text.includes("Орфография: -тся / -ться"), "есть пояснение грамматики: " + text)
+
+    // «Исправить всё» в ask применяет уверенные: Windows и должна появиться; «видет» спорная
+    h.byKey(h.render(), "pf:fix-all").props.onPress()
+    assert.equal(h.composerState.text, "он видет Windows должна появиться")
+    tree = await h.settle(45)
+    text = h.textOf(tree)
+    assert.ok(text.includes("Выберите, что имелось в виду") || text.includes("видит"), text)
+
+    // Варианты для «видет» включают «видит» и «ведёт»
+    assert.ok(h.byKey(tree, "pf:cand:0"), "кнопки вариантов есть")
+    const candTexts = h.allNodes(tree).filter((n) => n.type === "button" && n.props.key && String(n.props.key).startsWith("pf:cand:")).map((n) => n.props.text)
+    assert.ok(candTexts.includes("видит"), "видит среди вариантов: " + candTexts.join(","))
+    assert.ok(candTexts.includes("ведёт"), "ведёт среди вариантов: " + candTexts.join(","))
+
+    // выбор «видит»
+    const pick = h.byKey(tree, "pf:cand:" + candTexts.indexOf("видит"))
+    assert.ok(pick)
+    pick.props.onPress()
+    assert.equal(h.composerState.text, "он видит Windows должна появиться")
     tree = await h.settle()
     assert.ok(h.textOf(tree).includes("Ошибок не найдено"))
   } finally {
@@ -314,13 +475,11 @@ test("GUI: режим «Спрашивать» — уверенные правк
   }
 })
 
-test("GUI: режим «Авто» — спорные места подбираются по контексту через resolve", async () => {
+test("GUI: «Авто» — спорное слово по контексту через resolve", async () => {
   const h = createHarness()
   try {
-    await h.settle(10)
     h.typeText("превет")
     let tree = await h.settle()
-    // переключаем сегмент на auto
     const seg = h.byKey(tree, "pf:mode")
     assert.ok(seg && seg.type === "segmented")
     assert.equal(seg.props.value, "ask")
@@ -330,10 +489,10 @@ test("GUI: режим «Авто» — спорные места подбира�
     assert.equal(h.storeData.get("settings").mode, "auto")
 
     h.typeText("превет я думаю что зделать это")
-    tree = await h.settle()
-    assert.ok(h.textOf(tree).includes("Найдено ошибок: 3"), "опечатка, союз и спорная опечатка")
+    tree = await h.settle(45)
+    assert.ok(h.textOf(tree).includes("Найдено ошибок: 3"), "найдены опечатка, союз и спорная опечатка")
 
-    // «ИИ» выбирает «сделать» (индекс 1), а не локальный топ «делать» (индекс 0)
+    // Для «зделать» выбираем «сделать» (индекс 1), остальным — 0
     h.setResolvePick((it) => (it.original === "зделать" ? it.candidates.indexOf("сделать") : 0))
     h.byKey(tree, "pf:fix-all").props.onPress()
     await h.settle(60)
@@ -342,26 +501,225 @@ test("GUI: режим «Авто» — спорные места подбира�
     assert.ok(resolveCall, "resolve вызван")
     assert.deepEqual(resolveCall.input.model, { providerID: "prov", id: "mod" }, "модель взята из композера")
     assert.ok(resolveCall.input.items.every((it) => it.candidates.length >= 2))
-    const finalTree = h.render()
-    assert.ok(h.textOf(finalTree).includes("Ошибок не найдено"))
+    assert.ok(h.textOf(h.render()).includes("Ошибок не найдено"))
   } finally {
     h.restore()
   }
 })
 
-test("GUI: обрезанный список показывает общее число находок (n из total)", async () => {
+test("GUI: обрезанный список показывает N из M (честный счётчик)", async () => {
   const h = createHarness()
   try {
     await h.settle(10)
-    h.storeSet("settings", { enabled: true, mode: "ask", maxIssues: 5, aiResolve: true, customWords: [] })
+    h.storeSet("settings", { enabled: true, mode: "ask", maxIssues: 5, aiResolve: true, customWords: [], customFixes: [] })
     h.typeText("превет, исправлние, прогрмма, компютера, настроика, почиму, пажалуста, зделать")
     const tree = await h.settle(40)
     const text = h.textOf(tree)
     assert.ok(text.includes("Найдено ошибок: 5 из 8"), "счётчик честно показывает лимит и общее число: " + text)
     h.byKey(tree, "pf:review").props.onPress()
     const expanded = h.textOf(h.render())
-    assert.ok(expanded.includes("Пункт 1 из 5"), "в списке 5 пунктов по лимиту")
-    assert.ok(expanded.includes("… и ещё 3"), "подсказка про остальные находки")
+    assert.ok(expanded.includes("Пункт 1 из 5"))
+    assert.ok(expanded.includes("… и ещё 3"))
+    // В панели тоже видно общее число
+    const panel = h.panelTab("check")
+    assert.ok(h.textOf(panel).includes("Находки: 5 из 8"))
+    assert.ok(h.textOf(panel).includes("не показано из-за лимита"))
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: свой вариант — применить, запомнить и удалить", async () => {
+  const h = createHarness()
+  try {
+    h.typeText("превет")
+    let tree = await h.settle()
+    h.byKey(tree, "pf:review").props.onPress()
+    tree = h.render()
+    const field = h.byKey(tree, "pf:custom")
+    assert.ok(field && field.type === "field" && field.props.editor, "поле своего варианта есть")
+    assert.equal(field.props.editor.Text(), "привет", "поле заполнено лучшим вариантом")
+    // вводим свой вариант
+    field.props.editor.SetText("Привет, друг!")
+    tree = h.render()
+    const applyCustom = h.byKey(tree, "pf:custom-apply")
+    assert.ok(applyCustom && !applyCustom.props.disabled)
+    applyCustom.props.onPress()
+    assert.equal(h.composerState.text, "Привет, друг!")
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Ошибок не найдено"))
+
+    // бренд: запоминаем свою замену «виндовс → Винда»
+    h.typeText("виндовс")
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Найдено ошибок: 1"))
+    h.byKey(tree, "pf:review").props.onPress()
+    tree = h.render()
+    assert.ok(h.textOf(tree).includes("Windows"))
+    tree = h.render()
+    const f2 = h.byKey(tree, "pf:custom")
+    f2.props.editor.SetText("Винда")
+    h.byKey(h.render(), "pf:custom-remember").props.onPress()
+    assert.deepEqual(h.storeData.get("settings").customFixes, [{ from: "виндовс", to: "Винда" }])
+    tree = await h.settle(45)
+    assert.ok(h.rpcLog.some((c) => c.method === "analyze" && Array.isArray(c.input.customFixes) && c.input.customFixes.length === 1), "customFixes ушли в analyze")
+    assert.ok(h.textOf(tree).includes("Ваша замена из словаря"), "найдено по своей замене: " + h.textOf(tree))
+    assert.ok(h.textOf(tree).includes("Винда"))
+    // применяем свою замену
+    if (h.byKey(tree, "pf:apply")) h.byKey(tree, "pf:apply").props.onPress()
+    assert.equal(h.composerState.text, "Винда")
+    tree = await h.settle()
+
+    // удаляем замену в панели (вкладка «Словарь»)
+    const panel = h.panelTab("custom")
+    assert.ok(h.textOf(panel).includes("виндовс  →  Винда"), h.textOf(panel))
+    h.byKey(panel, "pfp:rm-fix:0").props.onPress()
+    assert.deepEqual(h.storeData.get("settings").customFixes, [])
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: панель — подробности проверки, словарь и настройки", async () => {
+  const h = createHarness()
+  try {
+    h.typeText("виндовс и опенкод")
+    await h.settle(45)
+    let panel = h.panelTab("check")
+    let text = h.textOf(panel)
+    assert.ok(text.includes("Находки: 2 из 2"), text)
+    assert.ok(text.includes("виндовс  →  Windows"))
+    assert.ok(text.includes("опенкод  →  OpenCode"))
+    assert.ok(text.includes("название: 2"), "разбивка по типу: " + text)
+    // обновление статуса сервера при открытии/обновлении
+    h.byKey(panel, "pfp:refresh").props.onPress()
+    await h.settle(30)
+    panel = h.renderPanel()
+    text = h.textOf(panel)
+    assert.ok(text.includes("v0.2.0-test"), "версия сервера в панели: " + text)
+    assert.ok(text.includes("30000"), "словарь загружен: " + text)
+
+    // вкладка «Настройки»
+    panel = h.panelTab("settings")
+    text = h.textOf(panel)
+    assert.ok(text.includes("Проверять текст в поле ввода"))
+    assert.ok(text.includes("автоисправление при отправке — вкл"))
+    const sw = h.byKey(panel, "pfp:set-enabled")
+    assert.ok(sw && sw.props.checked === true)
+    sw.props.onChange({ checked: false })
+    assert.equal(h.storeData.get("settings").enabled, false)
+    assert.equal(h.render(), null, "выключенная проверка скрывает полосу")
+    panel = h.renderPanel()
+    h.byKey(panel, "pfp:set-enabled").props.onChange({ checked: true })
+    assert.equal(h.storeData.get("settings").enabled, true)
+    await h.settle(30)
+
+    // вкладка «Словарь»: добавить слово и удалить
+    panel = h.panelTab("custom")
+    const wf = h.byKey(panel, "pfp:word-field")
+    assert.ok(wf && wf.props.editor === h.editors[1], "поле слова связано с wordEditor")
+    wf.props.editor.SetText("моёслово")
+    h.byKey(h.renderPanel(), "pfp:word-add-btn").props.onPress()
+    assert.deepEqual(h.storeData.get("settings").customWords, ["моёслово"])
+    panel = h.renderPanel()
+    assert.ok(h.textOf(panel).includes("моёслово"))
+    h.byKey(panel, "pfp:rm-word:0").props.onPress()
+    assert.deepEqual(h.storeData.get("settings").customWords, [])
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: история правок в панели и восстановление состояния", async () => {
+  const h = createHarness()
+  try {
+    h.typeText("превет ,как дела?")
+    let tree = await h.settle()
+    // Применяем первую правку, затем вторую
+    h.byKey(tree, "pf:review").props.onPress()
+    h.byKey(h.render(), "pf:apply").props.onPress()
+    tree = await h.settle()
+    h.byKey(tree, "pf:apply").props.onPress()
+    assert.equal(h.composerState.text, "привет, как дела?")
+    tree = await h.settle()
+
+    let panel = h.panelTab("history")
+    let text = h.textOf(panel)
+    assert.ok(text.includes("Правки в поле ввода (2)"), text)
+    assert.ok(text.includes("превет → привет"), "в истории есть первая правка: " + text)
+    assert.ok(h.byKey(panel, "pfp:undo") && !h.byKey(panel, "pfp:undo").props.disabled)
+    assert.ok(h.byKey(panel, "pfp:redo").props.disabled, "повтор пока недоступен")
+
+    // Отмена из панели — возвращает промежуточный текст
+    h.byKey(panel, "pfp:undo").props.onPress()
+    assert.equal(h.composerState.text, "привет ,как дела?")
+    panel = await h.settle(35).then(() => h.renderPanel())
+    assert.ok(!h.byKey(panel, "pfp:redo").props.disabled, "повтор доступен после отмены")
+    h.byKey(panel, "pfp:redo").props.onPress()
+    assert.equal(h.composerState.text, "привет, как дела?")
+    panel = await h.settle(35).then(() => h.renderPanel())
+
+    // Восстановление самого раннего состояния (снимок до правок)
+    const restoreButtons = h.allNodes(panel).filter((n) => n.type === "button" && String(n.props.key).startsWith("pfp:hist-restore:"))
+    assert.equal(restoreButtons.length, 2)
+    restoreButtons[restoreButtons.length - 1].props.onPress()
+    assert.equal(h.composerState.text, "превет ,как дела?")
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Найдено ошибок: 2"))
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: история hook при отправке — возврат исходного текста", async () => {
+  const h = createHarness()
+  try {
+    h.hookEntries.push({
+      id: "h1",
+      at: Date.now(),
+      source: "hook",
+      applied: 1,
+      before: "превет ,как дела?",
+      after: "привет, как дела?",
+      changes: [{ original: "превет", replacement: "привет", rule: "spelling" }],
+    })
+    await h.settle(20) // первичное чтение истории
+    h.typeText("привет, как дела?")
+    await h.settle(35)
+    let panel = h.panelTab("history")
+    let text = h.textOf(panel)
+    assert.ok(text.includes("Автоисправления при отправке (1)"), text)
+    assert.ok(text.includes("при отправке исправлено: 1"), text)
+
+    // нажимаем «Вернуть исходный текст»
+    let restore = h.byKey(panel, "pfp:hook-restore:h1")
+    assert.ok(restore)
+    restore.props.onPress()
+    assert.equal(h.composerState.text, "превет ,как дела?")
+    let tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Найдено ошибок: 2"))
+    assert.ok(h.textOf(tree).includes("Исходный текст до исправления возвращён"))
+
+    // новое автоисправление при отправке: уведомление и запись в истории
+    h.hookEntries.unshift({
+      id: "h2",
+      at: Date.now(),
+      source: "hook",
+      applied: 2,
+      before: "виндовс опенкод",
+      after: "Windows OpenCode",
+      changes: [
+        { original: "виндовс", replacement: "Windows", rule: "brand_translit" },
+        { original: "опенкод", replacement: "OpenCode", rule: "brand_translit" },
+      ],
+    })
+    h.typeText("Windows OpenCode")
+    h.submit()
+    tree = await h.settle(60)
+    assert.ok(h.textOf(tree).includes("При отправке исправлено: 2"), h.textOf(tree))
+    panel = h.renderPanel()
+    assert.ok(h.textOf(panel).includes("Автоисправления при отправке (2)"))
+    assert.ok(h.byKey(panel, "pfp:hook-restore:h2"))
   } finally {
     h.restore()
   }
@@ -375,15 +733,23 @@ test("GUI: устаревшая правка не применяется, есл
     let tree = await h.settle()
     assert.ok(h.textOf(tree).includes("Найдено ошибок: 1"))
     tree = h.render()
-    // пользователь изменил текст в обход события (например, вставил символ)
     h.composerState.text = "другой текст"
     h.byKey(tree, "pf:review").props.onPress()
     tree = h.render()
     h.byKey(tree, "pf:apply").props.onPress()
-    assert.equal(h.composerState.text, "другой текст", "устаревшая правка не тронула новый текст")
-    // после перепроверки слота с ошибкой быть не должно
+    assert.equal(h.composerState.text, "другой текст", "устаревшая правка не применяется")
+    // После перепроверки применяется уже к новому тексту
     tree = await h.settle()
     assert.ok(h.textOf(tree).includes("Ошибок не найдено") || h.textOf(tree).includes("Текст изменился"))
+    // отмена после ручного ввода недоступна (текст не совпадает с последним after)
+    h.typeText("превет")
+    tree = await h.settle()
+    h.byKey(tree, "pf:review").props.onPress()
+    h.byKey(h.render(), "pf:apply").props.onPress()
+    await h.settle()
+    h.typeText("я сам изменил текст")
+    tree = await h.settle()
+    assert.equal(h.byKey(tree, "pf:undo"), undefined, "отмена не предлагается после ручной правки")
   } finally {
     h.restore()
   }
@@ -399,7 +765,7 @@ test("GUI: команда toggle выключает и включает пров
     const cmd = h.commands.find((c) => c.id === "toggle")
     cmd.run()
     tree = h.render()
-    assert.equal(tree, null, "выключенная проверка не рисует слот")
+    assert.equal(tree, null, "выключенная проверка не показывает полосу")
     assert.equal(h.storeData.get("settings").enabled, false)
     cmd.run()
     tree = await h.settle()
@@ -409,7 +775,43 @@ test("GUI: команда toggle выключает и включает пров
   }
 })
 
-// ---------------------------------------------------------------- манифест, контракт и статические проверки
+test("GUI: локаль EN и полнота ключей ru/en", async () => {
+  const h = createHarness()
+  try {
+    h.setLocale("en")
+    await h.settle(15)
+    let tree = h.render()
+    assert.ok(h.textOf(tree).includes("Text check is on"), h.textOf(tree))
+    h.typeText("превет")
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Found: 1"), h.textOf(tree))
+    const panel = h.renderPanel()
+    assert.ok(h.textOf(panel).includes("Findings: 1 of 1") || h.textOf(panel).includes("No errors found") || h.textOf(panel).includes("Check"))
+  } finally {
+    h.restore()
+  }
+
+  assert.deepEqual(Object.keys(ru).sort(), Object.keys(en).sort(), "ключи ru/en совпадают")
+  const src = fs.readFileSync(guiPath, "utf8")
+  const literal = new Set()
+  for (const m of src.matchAll(/I18n\.T\(\s*"([^"]+)"/g)) literal.add(m[1])
+  for (const k of literal) {
+    if (k.endsWith(".")) continue
+    assert.ok(ru[k], "нет ключа ru: " + k)
+    assert.ok(en[k], "нет ключа en: " + k)
+  }
+  for (const dyn of [
+    "kind.typo", "kind.layout", "kind.punct", "kind.space", "kind.split", "kind.join", "kind.repeat",
+    "kind.brand", "kind.grammar", "kind.custom", "hint.modeAsk", "hint.modeAuto",
+    "rule.spelling", "rule.brand", "rule.custom", "rule.tsya", "rule.commaBefore", "rule.commaBut",
+    "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin", "rule.repeatedWord", "rule.layout",
+  ]) {
+    assert.ok(ru[dyn] && en[dyn], dyn)
+  }
+  for (const k of ["issue.position", "notice.fixed", "notice.askAmbiguous", "notice.hookFixed", "panel.title", "panel.tabHistory", "custom.label"]) {
+    assert.ok(ru[k] && en[k], k)
+  }
+})
 
 test("манифест GUI, package.json и RPC-контракт согласованы", () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"))
@@ -426,12 +828,15 @@ test("манифест GUI, package.json и RPC-контракт согласо�
   assert.ok(pkg.dependencies.nspell && pkg.dependencies["dictionary-ru"] && pkg.dependencies["@opencode/plugin"])
 
   assert.equal(RPC_ID, "u-prompt-fixer")
-  assert.equal(RPC_VERSION, 1)
-  assert.deepEqual(RPC_METHODS, ["status", "analyze", "resolve"])
-  assert.deepEqual(Object.keys(RPC_DEFINITION.methods), RPC_METHODS)
+  assert.equal(RPC_VERSION, 2)
+  assert.deepEqual(RPC_METHODS, ["status", "analyze", "resolve", "history"])
+  assert.deepEqual(Object.keys(RPC_DEFINITION.methods).sort(), RPC_METHODS.slice().sort())
   assert.deepEqual(RPC_DEFINITION.methods.analyze.input.required, ["text"])
   assert.deepEqual(RPC_DEFINITION.methods.resolve.input.required, ["text", "items"])
+  assert.equal(RPC_DEFINITION.methods.analyze.input.properties.customFixes.maxItems, 100)
   assert.equal(RPC_DEFINITION.methods.resolve.input.properties.items.items.properties.candidates.minItems, 2)
+  assert.ok(RPC_DEFINITION.methods.history)
+  assert.equal(RPC_DEFINITION.methods.history.input.properties.limit.maximum, 20)
 })
 
 test("статическая проверка: в коде плагина нет сети, процессов и eval", () => {
@@ -439,6 +844,6 @@ test("статическая проверка: в коде плагина нет
   const banned = [/fetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /child_process/, /\beval\s*\(/, /new\s+Function\s*\(/, /https?:\/\//]
   for (const rel of files) {
     const src = fs.readFileSync(path.join(root, rel), "utf8")
-    for (const re of banned) assert.equal(re.test(src), false, `${rel} содержит запрещённый шаблон ${re}`)
+    for (const re of banned) assert.equal(re.test(src), false, `${rel} содержит запрет ${re}`)
   }
 })

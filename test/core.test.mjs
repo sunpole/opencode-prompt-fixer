@@ -116,7 +116,7 @@ test("настоящие английские слова не считаются
 // ---------------------------------------------------------------- слитно/раздельно/повторы
 
 test("слипшиеся слова: исправлениеошибок -> исправление ошибок (ambiguous)", () => {
-  const r = run("исправлениеошибок в опенкоде")
+  const r = run("исправлениеошибок в тексте")
   assert.equal(r.issues.length, 1)
   const it = r.issues[0]
   assert.equal(it.kind, "split")
@@ -214,11 +214,74 @@ test("код, ссылки, пути, упоминания, команды и и
 })
 
 test("слова из встроенного словаря проекта не считаются опечатками", () => {
-  const r = run("исправлние в опенкоде и промпте с плагином")
+  const r = run("исправлние в промпте с плагином")
   assert.equal(byRule(r, "spelling").length, 1)
   assert.equal(byRule(r, "spelling")[0].replacement, "исправление")
   const r2 = run("исправлние в моёмслове", { extraWords: ["моёмслове"] })
   assert.equal(byRule(r2, "spelling").length, 1)
+})
+
+test("бренды-транслиты: виндовс -> Windows, опенкод -> OpenCode, нпм -> npm", () => {
+  const r = run("виндовс и опенкод под нпм")
+  const brands = r.issues.filter((i) => i.rule === "brand_translit")
+  assert.equal(brands.length, 3, JSON.stringify(r.issues))
+  assert.deepEqual(brands.map((i) => [i.original, i.replacement, i.kind, i.ambiguous]), [
+    ["виндовс", "Windows", "brand", false],
+    ["опенкод", "OpenCode", "brand", false],
+    ["нпм", "npm", "brand", false],
+  ])
+  assert.equal(fixAll("установил виндовс и опенкод"), "установил Windows и OpenCode")
+  // формы и protected-области
+  const r2 = run("в опенкоде и на виндовсе")
+  assert.deepEqual(r2.issues.map((i) => i.replacement), ["OpenCode", "Windows"])
+  const r3 = run("`виндовс` и https://опенкод.ру")
+  assert.equal(r3.issues.length, 0)
+  // бренд в пользовательском словаре не считается ошибкой
+  const r4 = run("опенкод", { extraWords: ["опенкод"] })
+  assert.equal(r4.issues.length, 0)
+})
+
+test("варианты для опечатки: видет -> видит/ведёт/ведет/видеть", () => {
+  const r = run("видет")
+  const it = r.issues.find((i) => i.kind === "typo")
+  assert.ok(it)
+  const vals = it.candidates.map((c) => c.value)
+  assert.ok(vals.includes("видит"), "видит в вариантах: " + vals.join(","))
+  assert.ok(vals.includes("ведет"), "ведет в вариантах")
+  assert.ok(vals.includes("ведёт"), "ведёт в вариантах")
+  assert.ok(vals.includes("видеть"), "видеть в вариантах")
+  assert.ok(vals.length <= 8)
+  // контекст «он …» поднимает глагол 3-го лица
+  const r2 = run("он видет")
+  const it2 = r2.issues.find((i) => i.kind === "typo")
+  assert.ok(it2.candidates.slice(0, 3).some((c) => c.value === "видит"), "видит в верхних вариантах: " + it2.candidates.map((c) => c.value).join(","))
+})
+
+test("-тся и -ться: должна появится -> появиться; он учиться -> учится", () => {
+  const r = run("должна появится")
+  const it = r.issues.find((i) => i.rule === "tsya_infinitive")
+  assert.ok(it, JSON.stringify(r.issues))
+  assert.equal(it.replacement, "появиться")
+  assert.equal(it.ambiguous, false)
+  assert.equal(fixAll("должна появится и он учиться"), "должна появиться и он учится")
+  assert.equal(byRule(run("он появится"), "tsya_infinitive").length, 0)
+  assert.equal(byRule(run("нужно появиться"), "tsya_third_person").length, 0)
+  const r2 = run("он учиться")
+  const it2 = r2.issues.find((i) => i.rule === "tsya_third_person")
+  assert.ok(it2)
+  assert.equal(it2.replacement, "учится")
+})
+
+test("свой вариант из customFixes заменяет слово целиком и не трогает код", () => {
+  const r = run("виндовс и `виндовс`", { customFixes: [{ from: "виндовс", to: "Windows 11" }] })
+  assert.equal(r.issues.length, 1)
+  assert.equal(r.issues[0].rule, "custom_fix")
+  assert.equal(r.issues[0].kind, "custom")
+  assert.equal(r.issues[0].original, "виндовс")
+  assert.equal(r.issues[0].replacement, "Windows 11")
+  assert.deepEqual(applyIssues("виндовс и `виндовс`", r.issues, {}).items[0].value, "Windows 11")
+  const bad = run("привет", { customFixes: [{ from: "два слова", to: "x" }, { from: "привет", to: "" }, null] })
+  assert.equal(bad.issues.length, 0)
 })
 
 test("лимит находок и усечение длинного текста", () => {

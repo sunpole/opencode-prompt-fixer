@@ -1,6 +1,6 @@
 {
   "name": "opencode-prompt-fixer",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "OpenCode V2 plugin (server + Desktop GUI) that finds typos, wrong keyboard layout, spacing and punctuation errors in the prompt and helps fix them before sending — one by one, all at once, or with context-aware auto-resolution of ambiguous cases",
   "license": "MIT",
   "author": "Anton Mahomedov (sunpole) (https://github.com/sunpole)",

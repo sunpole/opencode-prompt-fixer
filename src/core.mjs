@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.1.1"
+export const VERSION = "0.2.0"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 
@@ -22,20 +22,10 @@ const LAT = /[A-Za-z]/
 const CYR_WORD = /^[А-Яа-яЁё]+$/
 const LAT_WORD = /^[A-Za-z]+$/
 
-// Слова, которые часто встречаются в промптах этого проекта и не должны считаться опечатками.
+// Частые заимствованные технические слова, которые не считаются опечатками.
+// Названия продуктов/брендов («опенкод», «виндовс», «нпм» и т. п.) сюда не входят: для них ниже есть подсказки
+// канонического написания (BRAND_TRANSLITS), а при необходимости слово можно добавить в свой словарь.
 export const DEFAULT_WORDS = [
-  "опенкод",
-  "опенкода",
-  "опенкоду",
-  "опенкоде",
-  "опенкодом",
-  "опенкоды",
-  "опенкодов",
-  "опенкодовский",
-  "опенкодовская",
-  "опенкодовское",
-  "опенкодовские",
-  "опенкоде",
   "промпт",
   "промпта",
   "промпту",
@@ -131,6 +121,48 @@ export const DEFAULT_WORDS = [
   "рефакторить",
   "отрефакторить",
 ]
+
+// Транслит распространённых названий/брендов: подсказываем каноническое написание.
+// Срабатывает только для слова, которого нет в словаре; «Запомнить»/свой словарь это можно переопределить.
+const BRAND_TRANSLITS = [
+  { re: /^(виндовс|виндос|виндоус|виндус)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "Windows" },
+  { re: /^(опенкод)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "OpenCode" },
+  { re: /^(нпм|энапиэм)$/, value: "npm" },
+  { re: /^(гитхаб)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "GitHub" },
+  { re: /^(гитлаб)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "GitLab" },
+  { re: /^(линукс)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "Linux" },
+  { re: /^макос$/, value: "macOS" },
+  { re: /^(макбук)(а|у|ом|е|и|ов|ам|ами|ах)?$/, value: "MacBook" },
+  { re: /^(айфон)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "iPhone" },
+  { re: /^(айпад)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "iPad" },
+  { re: /^(андроид)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "Android" },
+  { re: /^(ютуб)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "YouTube" },
+  { re: /^(гугл)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "Google" },
+  { re: /^(телеграм)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "Telegram" },
+  { re: /^(ватсап|вотсап)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "WhatsApp" },
+  { re: /^(фотошоп)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "Photoshop" },
+  { re: /^фигм(а|е|у|ой)$/, value: "Figma" },
+  { re: /^(ноушен)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "Notion" },
+  { re: /^(дискорд)(а|у|ом|е|ы|ов|ам|ами|ах)?$/, value: "Discord" },
+  { re: /^(дипсик)(а|у|ом|е|и|ов|ам|ами|ах)?$/, value: "DeepSeek" },
+  { re: /^опенаи$/, value: "OpenAI" },
+]
+
+function brandHint(lower) {
+  for (const h of BRAND_TRANSLITS) if (h.re.test(lower)) return h.value
+  return ""
+}
+
+// Контекст для ранжирования спорных слов и правила «-тся / -ться».
+const INFINITIVE_PREV = new Set([
+  "должен", "должна", "должно", "должны", "надо", "нужно", "нельзя", "можно", "пора",
+  "готов", "готова", "готовы", "хочет", "хотят", "хотел", "хотела", "хотим", "хотите",
+  "может", "могут", "мог", "могла", "могли", "будет", "будут", "будешь", "буду",
+  "стал", "стала", "стали", "умеет", "умеют", "любит", "любят", "собирается", "собираются",
+])
+const THIRD_PERSON_PREV = new Set(["он", "она", "оно", "они"])
+const PRESENT_END_RE = /(ит|ет|ёт|ут|ют|ат|ят|тся)$/
+const INFINITIVE_END_RE = /(ть|ться)$/
 
 export function round2(n) {
   return Math.round(Number(n) * 100) / 100
@@ -363,14 +395,67 @@ export function rankCandidates(originalLower, rawList, freq) {
     const f = freq && typeof freq.get === "function" ? Number(freq.get(key)) || 0 : 0
     const freqBonus = f > 0 ? Math.min(1.15, Math.log10(1 + f) / 6.2) : 0
     const orderBonus = Math.max(0, 0.12 - idx * 0.015)
-    const score = dist + base - 0.95 * freqBonus - orderBonus
+    // Лёгкий штраф за потерю/добавление буквы: замены и перестановки обычно правдоподобнее «лишних» слов.
+    const ol = originalLower.replace(/\s+/g, "").length
+    const cl = low.replace(/\s+/g, "").length
+    const lenPenalty = cl < ol ? 0.18 : cl > ol ? 0.04 : 0
+    const score = dist + base + lenPenalty - 0.95 * freqBonus - orderBonus
     const prev = seen.get(low)
     if (!prev || score < prev.score) seen.set(low, { value, dist, freq: f, score })
   }
   return [...seen.values()].sort((a, b) => a.score - b.score)
 }
 
-function computeCyrillicCandidates(spell, lower, freq) {
+function contextBoost(list, prevLower) {
+  if (!prevLower || !list.length) return list
+  const wantsInf = INFINITIVE_PREV.has(prevLower)
+  const wantsThird = THIRD_PERSON_PREV.has(prevLower)
+  if (!wantsInf && !wantsThird) return list
+  const out = list.map((c) => {
+    let delta = 0
+    const v = String(c.value)
+    if (wantsInf) {
+      if (INFINITIVE_END_RE.test(v)) delta -= 0.18
+      else if (PRESENT_END_RE.test(v)) delta += 0.06
+    }
+    if (wantsThird) {
+      if (PRESENT_END_RE.test(v)) delta -= 0.14
+      else if (INFINITIVE_END_RE.test(v)) delta += 0.06
+    }
+    return delta ? { ...c, score: round2(c.score + delta) } : c
+  })
+  return out.sort((a, b) => a.score - b.score)
+}
+
+/** Добавляет варианты с «ё» для кандидатов с «е», если такие формы есть в словаре (ведет → ведёт). */
+function addYoVariants(list, spell) {
+  if (!spell || typeof spell.correct !== "function") return list
+  const out = []
+  const seen = new Set()
+  for (const c of list) {
+    const v = String(c.value)
+    const variants = [c]
+    if (!v.includes("ё") && !v.includes(" ")) {
+      let made = 0
+      for (let i = 0; i < v.length && made < 2; i++) {
+        if (v[i] !== "е") continue
+        const variant = v.slice(0, i) + "ё" + v.slice(i + 1)
+        if (spell.correct(variant)) {
+          variants.push({ ...c, value: variant, score: round2(c.score + 0.03) })
+          made++
+        }
+      }
+    }
+    for (const item of variants) {
+      if (seen.has(item.value)) continue
+      seen.add(item.value)
+      out.push(item)
+    }
+  }
+  return out.sort((a, b) => a.score - b.score)
+}
+
+function computeCyrillicCandidates(spell, lower, freq, prevLower) {
   const raw = []
   const own = []
   if (lower.length <= 14 && spell && typeof spell.correct === "function") {
@@ -404,9 +489,9 @@ function computeCyrillicCandidates(spell, lower, freq) {
       raw.push({ value: a + " " + b, dist: 1.15, base: 0.2 })
     }
   }
-  const ranked = rankCandidates(lower, raw, freq)
-  // Если лучший кандидат — разделение, а словарные кандидаты тоже есть, оставляем оба (пользователь выберет).
-  return ranked.filter((c) => c.freq > 0 || c.dist <= 1.01 || /\s/.test(c.value)).slice(0, 6)
+  const ranked = rankCandidates(lower, raw, freq).filter((c) => c.freq > 0 || c.dist <= 1.01 || /\s/.test(c.value))
+  const expanded = addYoVariants(ranked, spell)
+  return contextBoost(expanded, prevLower).slice(0, 8)
 }
 
 // ---------------------------------------------------------------- пунктуация и пробелы
@@ -661,6 +746,18 @@ export function analyze(text, options = {}) {
       if (s) extra.add(s)
     }
   }
+  // Пользовательские замены: [{ from, to }] (слово целиком, без пробелов в from).
+  const custom = new Map()
+  if (Array.isArray(options.customFixes)) {
+    for (const f of options.customFixes) {
+      if (!f || typeof f !== "object") continue
+      const from = String(f.from == null ? "" : f.from).trim().toLowerCase()
+      const to = String(f.to == null ? "" : f.to).trim()
+      if (!from || !to || from.length > 64 || to.length > 64 || /\s/.test(from)) continue
+      if (!custom.has(from)) custom.set(from, to)
+      if (custom.size >= 100) break
+    }
+  }
   const mask = buildMask(clipped)
   const issues = []
   const seenKeys = new Set()
@@ -686,27 +783,62 @@ export function analyze(text, options = {}) {
       if (tokens.length > 4000) break
     }
   }
+  // Пользовательские замены применяются к целым словам до остальных правил.
+  const customTokens = new Set()
+  if (custom.size) {
+    for (const t of tokens) {
+      const to = custom.get(t.lower)
+      if (!to) continue
+      customTokens.add(t.start)
+      push({
+        kind: "custom",
+        rule: "custom_fix",
+        start: t.start,
+        end: t.end,
+        original: t.text,
+        replacement: to,
+        candidates: [{ value: to }],
+        ambiguous: false,
+        note: "custom",
+      })
+    }
+  }
   // Части дефисных слов проверяются по отдельности (что-то -> «что» + «то»), каждая со своими смещениями.
   const words = []
   for (const t of tokens) {
     if (!t.text.includes("-")) {
-      words.push(t)
+      words.push({ ...t, custom: customTokens.has(t.start) })
       continue
     }
     let offset = 0
     for (const part of t.text.split("-")) {
       const start = t.start + offset
       if (part) {
-        words.push({ start, end: start + part.length, text: part, lower: part.toLowerCase() })
+        words.push({ start, end: start + part.length, text: part, lower: part.toLowerCase(), custom: customTokens.has(t.start) })
       }
       offset += part.length + 1
     }
   }
 
+  function prevTokenLower(pos) {
+    let lo = 0
+    let hi = tokens.length - 1
+    let ans = ""
+    while (lo <= hi) {
+      const mid = (lo + hi) >> 1
+      const t = tokens[mid]
+      if (t.end <= pos) {
+        ans = t.lower
+        lo = mid + 1
+      } else hi = mid - 1
+    }
+    return ans
+  }
+
   // 1. Опечатки, раскладка, смешанные раскладки.
   const cache = new Map()
   for (const w of words) {
-    if (w.text.includes("-")) continue
+    if (w.text.includes("-") || w.custom) continue
     const raw = w.text
     const hasCyr = CYR.test(raw)
     const hasLat = LAT.test(raw)
@@ -732,14 +864,31 @@ export function analyze(text, options = {}) {
       if (raw === raw.toUpperCase() && raw.length <= 6) continue // аббревиатуры (ИИ, ВПН…)
       if (extra.has(w.lower)) continue
       if (isCorrect(spell, w.lower)) continue
-      let ranked = cache.get(w.lower)
+      const brand = brandHint(w.lower)
+      if (brand) {
+        push({
+          kind: "brand",
+          rule: "brand_translit",
+          start: w.start,
+          end: w.end,
+          original: raw,
+          replacement: brand,
+          candidates: [{ value: brand }],
+          ambiguous: false,
+          note: brand,
+        })
+        continue
+      }
+      const prevLower = prevTokenLower(w.start)
+      const cacheKey = w.lower + "|" + prevLower
+      let ranked = cache.get(cacheKey)
       if (ranked === undefined) {
-        ranked = spell ? computeCyrillicCandidates(spell, w.lower, freq) : []
-        cache.set(w.lower, ranked)
+        ranked = spell ? computeCyrillicCandidates(spell, w.lower, freq, prevLower) : []
+        cache.set(cacheKey, ranked)
       }
       if (!ranked.length) continue
       const top = ranked[0]
-      const candidates = ranked.slice(0, 4).map((c) => ({ value: applyCase(raw, c.value), score: round2(c.score) }))
+      const candidates = ranked.slice(0, 8).map((c) => ({ value: applyCase(raw, c.value), score: round2(c.score) }))
       const second = ranked[1]
       const topIsSplit = /\s/.test(top.value)
       const ambiguous = topIsSplit || (!!second && second.score - top.score < 0.35) || top.dist > 1.7
@@ -779,6 +928,7 @@ export function analyze(text, options = {}) {
 
   // 2. Русская раскладка вместо английской: «руддщ» -> «hello».
   for (const w of words) {
+    if (w.custom) continue
     if (!CYR_WORD.test(w.text)) continue
     if (w.text.length < 4 || w.text.length > 20) continue
     if (extra.has(w.lower)) continue
@@ -799,10 +949,47 @@ export function analyze(text, options = {}) {
     }
   }
 
+  // 2б. «-тся» / «-ться»: «должна появится» -> «должна появиться», «он учиться» -> «он учится».
+  for (let i = 1; i < tokens.length; i++) {
+    const t = tokens[i]
+    const prev = tokens[i - 1]
+    if (customTokens.has(t.start) || mask[t.start]) continue
+    if (t.text.includes("-") || !CYR_WORD.test(t.text) || t.lower.length < 4) continue
+    if (!/^[ \t\n]+$/.test(clipped.slice(prev.end, t.start))) continue
+    if (t.lower.endsWith("тся") && INFINITIVE_PREV.has(prev.lower)) {
+      const lowerRep = t.lower.slice(0, -3) + "ться"
+      push({
+        kind: "grammar",
+        rule: "tsya_infinitive",
+        start: t.start,
+        end: t.end,
+        original: t.text,
+        replacement: applyCase(t.text, lowerRep),
+        candidates: [{ value: applyCase(t.text, lowerRep) }],
+        ambiguous: false,
+        note: "ться",
+      })
+    } else if (t.lower.endsWith("ться") && THIRD_PERSON_PREV.has(prev.lower)) {
+      const lowerRep = t.lower.slice(0, -4) + "тся"
+      push({
+        kind: "grammar",
+        rule: "tsya_third_person",
+        start: t.start,
+        end: t.end,
+        original: t.text,
+        replacement: applyCase(t.text, lowerRep),
+        candidates: [{ value: applyCase(t.text, lowerRep) }],
+        ambiguous: false,
+        note: "тся",
+      })
+    }
+  }
+
   // 3. Слитные/раздельные слова и повторы (по соседним словам).
   for (let i = 0; i + 1 < tokens.length; i++) {
     const a = tokens[i]
     const b = tokens[i + 1]
+    if (customTokens.has(a.start) || customTokens.has(b.start)) continue
     if (b.start - a.end !== 1 || clipped[a.end] !== " ") continue
     if (!CYR.test(a.text) || !CYR.test(b.text)) continue
     if (a.text.length < 2 || b.text.length < 2) continue
@@ -898,6 +1085,7 @@ export function applyIssues(text, issues, options = {}) {
   let applied = 0
   let skipped = 0
   let lastStart = Infinity
+  const items = []
   for (const it of list) {
     if (it.end > lastStart) {
       skipped++
@@ -912,11 +1100,12 @@ export function applyIssues(text, issues, options = {}) {
       const idx = Number(chosen[it.id])
       if (Number.isInteger(idx) && idx >= 0 && idx < it.candidates.length) value = it.candidates[idx].value
     }
+    items.push({ original: it.original, value, rule: it.rule, kind: it.kind, start: it.start, end: it.end })
     out = out.slice(0, it.start) + value + out.slice(it.end)
     lastStart = it.start
     applied++
   }
-  return { text: out, applied, skipped }
+  return { text: out, applied, skipped, items }
 }
 
 export const RULES = Object.freeze({
@@ -926,6 +1115,10 @@ export const RULES = Object.freeze({
   en_layout: "en_layout",
   ru_layout: "ru_layout",
   mixed_layout: "mixed_layout",
+  brand_translit: "brand_translit",
+  custom_fix: "custom_fix",
+  tsya_infinitive: "tsya_infinitive",
+  tsya_third_person: "tsya_third_person",
   space_before_punct: "space_before_punct",
   space_after_punct: "space_after_punct",
   comma_before_conjunction: "comma_before_conjunction",
