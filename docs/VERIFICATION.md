@@ -1,10 +1,34 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.2.0)
+# Verification record — Prompt Fixer (0.1.0 → 0.3.0)
 
 Date: 2026-12-22. Environment: Windows 11, Node.js v26.14.0, npm 11.21.3, OpenCode 2.6.6 (server and Desktop-bundled
 CLI 2.6.7), OpenCode Desktop 2.6.6, model `opencode-go/deepseek-v4.1-flash`. Plugin version **0.2.0**
 (`v0.2.0` tag; previous tags `v0.1.0`, `v0.1.1`). Earlier 0.1.x checks are kept at the bottom for history.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.3.0 — automated tests
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **44/44**: 27 engine tests (`test/core.test.mjs`) + 17 GUI/mock-host/manifest/RPC/static-guard tests (`test/gui.test.mjs`) |
+| `npm run version:check` | PASS | `package.json` 0.3.0 = `src/core.mjs` `VERSION` = `gui/plugin.toml` = `CHANGELOG.md` |
+| `npm pack --dry-run` | PASS | 25 files, 995875 B packed / 1607572 B unpacked (shasum aa067714aca07af83376994eefe516bbe4fe62ba) |
+| Static guard / locales | PASS | no network/process/eval patterns in `src/*` and `gui/init.js`; 136 keys in both `ru.json` and `en.json`, equal sets; all literal and dynamic keys exist |
+| `node --check` | PASS | `src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`, `gui/init.js` parse |
+
+### 0.3.0 engine checks
+
+- **Hyphenated particles:** `чтото → что-то`, `ктото → кто-то`, `както → как-то`, `гдето → где-то`, `когдато → когда-то`, `коечто → кое-что` (confident, top candidate, also `что то` as secondary); `что-то` and `что то` produce no findings.
+- **Dictionary modules:** base run flags `прогрмма → программа`; `loadDictionary({ modules: ["./test/fixtures/dict-module/wordlist.mjs"], projectDir })` yields `meta.modules` with kind `words` (fixture exports `{ words: ["прогрмма"] }`) and `analyze("прогрмма")` has no issues while `превет → привет` still works; auto-discovered `test/fixtures/project-with-dict/.opencode/prompt-fixer-dictionaries/extra/words.json` is loaded without options and suppresses `прогрмма`; a missing module path lands in `meta.moduleErrors` and the base dictionary keeps working. Hunspell directory module verified manually: `loadDictionary({ modules: ["./node_modules/dictionary-ru"], projectDir })` → `kind: "hunspell", loaded: true`.
+- **Live OpenCode 2.6.6 (server reloaded to 0.3.0):** `status` → `version 0.3.0, rpcVersion 2`, `dictionary.modules = [{id:"dictionary-ru@3",kind:"hunspell",words:30000,...}]`; `analyze("чтото и ктото и коечто")` → `что-то`, `кто-то`, `кое-что`.
+- **Live auto-discovered module in project `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-live-030`** (with `.opencode/prompt-fixer-dictionaries/extra/words.txt` = `прогрмма`, `моёслово`): `status` returns the extra module (`kind: "words", words: 2, source: "project-folder"`); `analyze("прогрмма и превет")` reports only `превет → привет`; `opencode run "прогрмма и моёслово. Повтори моё сообщение дословно."` delivered both words unchanged (module honoured by hook).
+
+### 0.3.0 GUI mock-host checks (`test/gui.test.mjs`)
+
+- Panel spec is not forced as `first`/`fallback`; command `toggle-panel` calls `Layout.TogglePanel("prompt-fixer")`; header button `pfp:close-panel` («Скрыть панель») calls `Layout.ClosePanel("prompt-fixer")`.
+- Loaded dictionaries are shown on the Check tab («Подключённые словари: dictionary-ru@3 (hunspell, 30000)»), and the Dictionary tab mentions `.opencode/prompt-fixer-dictionaries`.
+- Settings switch `pfp:set-showbar` toggles `settings.showBar`: when off the composer slot renders `null` while the panel still renders; when back on the bar returns with its findings.
+- `чтото` → header shows 1 finding, card shows `чтото → что-то`; the custom variant field is prefilled with `что-то`; programmatic typing via `editor.SetText("что-то своё")` is not reset by the slot (no re-render on keystroke), button `pf:custom-apply` is not disabled beforehand, press applies `что-то своё` to the composer and re-analysis finds no errors; `onSubmit({ text: "кто-либо" })` on a second `ктото` card applies the typed value.
 
 ## 0.2.0 — automated tests
 
@@ -86,3 +110,4 @@ fixed «превет ,как дела?» → «привет, как дела?».
 (0.1.0 build `bea2e8e`) loaded and hook fixed prompt; npm install `0.1.1` verified after the owner's publish. Earlier
 0.1.0 checks: 29/29 tests, live RPC `status`/`analyze`/`resolve` 200, hook fixed prompt, `scripts/install.ps1`
 isolated `XDG_CONFIG_HOME` PASS. Visual Desktop check — UNKNOWN (never performed in these passes).
+

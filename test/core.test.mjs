@@ -1,5 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import path from "node:path"
+import { fileURLToPath } from "node:url"
 import {
   analyze,
   applyIssues,
@@ -12,7 +14,9 @@ import {
   buildMask,
   oneEdit,
 } from "../src/core.mjs"
-import { loadDictionary, parseFrequencyLines } from "../src/dictionary.mjs"
+import { loadDictionary, parseFrequencyLines, resetDictionaryCache } from "../src/dictionary.mjs"
+
+const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
 let dict
 test.before(async () => {
@@ -114,6 +118,22 @@ test("настоящие английские слова не считаются
 })
 
 // ---------------------------------------------------------------- слитно/раздельно/повторы
+
+test("слипшиеся частицы через дефис: чтото -> что-то, ктото -> кто-то", () => {
+  const r = run("чтото")
+  assert.equal(r.issues.length, 1)
+  assert.equal(r.issues[0].replacement, "что-то")
+  assert.equal(r.issues[0].candidates[0].value, "что-то")
+  assert.ok(r.issues[0].candidates.some((c) => c.value === "что то"))
+  assert.equal(fixAll("чтото"), "что-то")
+  assert.equal(fixAll("ктото"), "кто-то")
+  assert.equal(fixAll("както"), "как-то")
+  assert.equal(fixAll("гдето"), "где-то")
+  assert.equal(fixAll("когдато"), "когда-то")
+  assert.equal(fixAll("коечто"), "кое-что")
+  assert.equal(run("что-то").issues.length, 0)
+  assert.equal(run("что то").issues.length, 0)
+})
 
 test("слипшиеся слова: исправлениеошибок -> исправление ошибок (ambiguous)", () => {
   const r = run("исправлениеошибок в тексте")
@@ -282,6 +302,36 @@ test("свой вариант из customFixes заменяет слово це�
   assert.deepEqual(applyIssues("виндовс и `виндовс`", r.issues, {}).items[0].value, "Windows 11")
   const bad = run("привет", { customFixes: [{ from: "два слова", to: "x" }, { from: "привет", to: "" }, null] })
   assert.equal(bad.issues.length, 0)
+})
+
+test("словарные модули: wordlist по пути и папка-данные проекта подхватываются", async () => {
+  const base = run("прогрмма")
+  assert.equal(base.issues.length, 1, "без модуля опечатка видна: " + JSON.stringify(base.issues))
+  assert.equal(base.issues[0].replacement, "программа")
+  resetDictionaryCache()
+  const mod = await loadDictionary({ modules: ["./test/fixtures/dict-module/wordlist.mjs"], projectDir: rootDir })
+  assert.ok(mod.meta.modules.some((m) => m.id === "./test/fixtures/dict-module/wordlist.mjs" && m.kind === "words" && m.words >= 1), JSON.stringify(mod.meta.modules))
+  const r = analyze("прогрмма", { spell: mod.spell, freq: mod.freq, commonEn: mod.commonEn })
+  assert.equal(r.issues.length, 0, JSON.stringify(r.issues))
+  // слово из модуля не считается ошибкой; другое слово по-прежнему ловится
+  const rBad = analyze("прогрмма и превет", { spell: mod.spell, freq: mod.freq, commonEn: mod.commonEn })
+  assert.equal(rBad.issues.length, 1)
+  assert.equal(rBad.issues[0].replacement, "привет")
+
+  // автоподхват папки проекта .opencode/prompt-fixer-dictionaries/<имя>/words.json (без options)
+  resetDictionaryCache()
+  const proj = path.join(rootDir, "test", "fixtures", "project-with-dict")
+  const auto = await loadDictionary({}, proj)
+  assert.ok(auto.meta.modules.some((m) => String(m.id).includes("prompt-fixer-dictionaries/extra") && m.kind === "words"), JSON.stringify(auto.meta.modules))
+  const r2 = analyze("прогрмма", { spell: auto.spell, freq: auto.freq, commonEn: auto.commonEn })
+  assert.equal(r2.issues.length, 0, JSON.stringify(r2.issues))
+
+  // ошибка модуля не роняет словарь
+  resetDictionaryCache()
+  const bad = await loadDictionary({ modules: ["./test/fixtures/dict-module/nope.mjs"] }, rootDir)
+  assert.equal(bad.meta.moduleErrors.length, 1)
+  assert.equal(analyze("превет", { spell: bad.spell, freq: bad.freq, commonEn: bad.commonEn }).issues[0].replacement, "привет")
+  resetDictionaryCache()
 })
 
 test("лимит находок и усечение длинного текста", () => {

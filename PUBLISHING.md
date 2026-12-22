@@ -6,28 +6,34 @@
   topics, issues, private vulnerability reporting enabled, wiki/projects off; internal notes `AGENTS.md`, `TZ.md`,
   `CONTINUE_HERE.md`, `VERSION.txt`, `package-lock.json` are kept only locally via `.git/info/exclude` / local branch
   `internal-history` and are not in the public history).
-- Releases/tags: `v0.1.0`, `v0.1.1`, **`v0.2.0`** (annotated tags + GitHub Releases, 2026-12-22).
+- Releases/tags: `v0.1.0`, `v0.1.1`, `v0.2.0`, **`v0.3.0`** (annotated tags + GitHub Releases, 2026-12-22).
   - `0.1.1` — honest `Найдено ошибок: N из M` counter for a truncated error list (uDesign `AUDIT-0009` / `CASE-0013`);
   - `0.2.0` — brand transliterations (`виндовс → Windows`, `опенкод → OpenCode`, `нпм → npm`, …), `-тся/-ться`
     grammar rule, better variants (up to 8, `ё`, context), custom variant + remembered custom fixes, multi-step
     undo/redo, server hook send history in memory (RPC v2 `history`), persistent side panel `Prompt Fixer`
-    (Check / History / Dictionary / Settings), always-visible composer bar with «Панель» button.
+    (Check / History / Dictionary / Settings), always-visible composer bar with «Панель» button;
+  - `0.3.0` — fixed «Свой вариант» typing (no re-render on keystroke; Enter submits; press-time validation), hide the
+    UI when not needed (panel header «Скрыть панель» → `Layout.ClosePanel`, command
+    `Prompt Fixer: показать / скрыть панель`, `showBar` setting hides the composer bar; panel no longer forced
+    `first`/`fallback`), hyphenated particles (`чтото → что-то`, `ктото → кто-то`, `както → как-то`, `гдето → где-то`,
+    `когдато → когда-то`, `коечто → кое-что`), dictionary modules (`options.dictionaries`, `github:owner/repo`,
+    npm packages installed from GitHub, auto-discovered data folders `.opencode/prompt-fixer-dictionaries/*`,
+    `docs/DICTIONARIES.md`) and module info/errors in `status`/panel.
 - npm package: [`opencode-prompt-fixer@0.1.1`](https://www.npmjs.com/package/opencode-prompt-fixer) **published** by the
   owner on 2026-12-22 (`created 15:19:58Z` placeholder `0.0.0-stage`, real `0.1.1` at `15:21:35Z`; `latest` = `0.1.1`).
   Verified in an isolated OpenCode profile with the Desktop-bundled CLI 2.6.7: `opencode plugin add
   opencode-prompt-fixer@0.1.1` → `opencode plugin list` → `u-prompt-fixer  0.1.1  opencode-prompt-fixer@0.1.1`,
   `opencode plugin check` → `u-prompt-fixer 0.1.1 (current)`.
-- npm package `opencode-prompt-fixer@0.2.0`: **prepared, not published yet** — `npm publish --access public` from
-  the agent shell stops with `EOTP` (one-time password in the browser), registry still shows `0.1.1` as `latest`
-  (`versions: 0.0.0-stage, 0.1.1`). Tarball `npm pack --dry-run`: 22 files, 281 278 B packed / 867 973 B unpacked,
-  shasum `464b637dde2b6c006de491d8d7541d5729273e56`. **Owner action:**
-  `cd E:\!CODE_CLUB\2026\060_opencode-prompt-fixer; npm publish --access public` and confirm the one-time password in
-  the browser, then `npm view opencode-prompt-fixer version` → `0.2.0`, `opencode plugin add
-  opencode-prompt-fixer@0.2.0`; update this section and README afterwards. (The previous `npm publish` attempts
-  from the agent shell stop with `EOTP` — publishing needs the owner's 2FA browser confirmation.)
+- npm package `opencode-prompt-fixer@0.3.0`: **prepared, not published yet** (0.2.0 was never published to npm).
+  `npm publish --access public` from the agent shell stops with `EOTP` (one-time password in the browser); registry
+  `latest` is still `0.1.1` (`versions: 0.0.0-stage, 0.1.1`). Tarball `npm pack --dry-run`:
+  25 files, 995875 B packed / 1607572 B unpacked (shasum по `npm pack --dry-run`; хэш меняется при правках docs в пакете).
+  **Owner action:** `cd E:\!CODE_CLUB\2026\060_opencode-prompt-fixer; npm publish --access public` and confirm the
+  one-time password in the browser, then `npm view opencode-prompt-fixer version` → `0.3.0`,
+  `opencode plugin add opencode-prompt-fixer@0.3.0`; update this section and README afterwards.
 - Install with an `opencode` CLI 2.6.6+:
   `opencode plugin add opencode-prompt-fixer@0.1.1` (npm, published) or
-  `opencode plugin add github:sunpole/opencode-prompt-fixer` / `#v0.2.0` (GitHub). GitHub installation was verified in
+  `opencode plugin add github:sunpole/opencode-prompt-fixer` / `#v0.3.0` (GitHub). GitHub installation was verified in
   an isolated profile with CLI 2.6.7 (0.1.0/0.1.1): `u-prompt-fixer` loaded, the prompt hook delivered the corrected
   prompt; npm installation of `0.1.1` was verified in an isolated profile (see above).
 - Local install scripts: `scripts/install.ps1` (Windows) and `scripts/install.sh` (macOS/Linux) copy the package and
@@ -36,12 +42,13 @@
   Windows). `-Uninstall` / `--uninstall` removes it. `install.ps1` verified in an isolated `XDG_CONFIG_HOME`.
 - Plugin id in OpenCode: `u-prompt-fixer`; GUI plugin id: `prompt-fixer` (contract `1.22`, capability `server-rpc`);
   RPC id: `u-prompt-fixer` (`RPC_VERSION = 2`: `status`, `analyze`, `resolve`, `history`).
-- Verification record: [docs/VERIFICATION.md](docs/VERIFICATION.md).
-- Automated tests for 0.2.0: `npm test` **40/40 PASS** (25 engine + 15 GUI mock-host/manifest/RPC/static guards).
+- Verification record: [docs/VERIFICATION.md](docs/VERIFICATION.md); dictionary modules: [docs/DICTIONARIES.md](docs/DICTIONARIES.md).
+- Automated tests for 0.3.0: `npm test` **44/44 PASS** (27 engine + 17 GUI mock-host/manifest/RPC/static guards).
 - Runtime dependencies: `@opencode/plugin` (provided by the OpenCode server runtime), `nspell@^2.1.5`,
   `dictionary-ru@^3.0.0` (both installed with the package; the local install scripts copy them explicitly).
 - Data: `data/ru-freq.txt` (top 30 000 Russian word forms) and `data/en-common.txt` (top 5 000 English) from
-  FrequencyWords — **CC BY-SA 4.0**, notice kept in `data/README.md` and `CREDITS.md`; code is MIT.
+  FrequencyWords — **CC BY-SA 4.0**, notice kept in `data/README.md` and `CREDITS.md`; code is MIT; third-party
+  dictionary modules keep their own licenses.
 
 ## Version source of truth
 
@@ -81,13 +88,14 @@ Release tags must be `v<version>` and match `package.json` (`version`).
 
 ## Open checks (still relevant for validation claims)
 
-- [ ] Visual confirmation in the OpenCode Desktop 2.6.6+ window of 0.2.0: reload the window, check the always-visible
-      composer bar with «Панель», the side panel tabs `Проверка / История / Словарь / Настройки`, «Свой вариант» input +
-      «Применить свой» / «Запомнить», multi-step «Отменить / Повторить», restored original text after a send auto-fix.
+- [ ] Visual confirmation in OpenCode Desktop 2.6.6+ (0.3.0): reload the window; check the custom variant field accepts
+      typing (focus kept, Enter applies), «Применить свой» / «Запомнить» work, «Скрыть панель» closes the side panel,
+      command `Prompt Fixer: показать / скрыть панель` toggles it, `showBar` toggle hides/returns the composer bar,
+      `чтото → что-то` is the top candidate, loaded dictionaries appear on the Check tab.
+- [ ] Owner publishes `0.3.0` to npm (2FA), verifies `opencode plugin add opencode-prompt-fixer@0.3.0`, and updates the
+      "Current state" section; the published `0.1.1` predates 0.2.0/0.3.0.
 - [ ] `scripts/install.sh` on macOS/Linux (only `install.ps1` was exercised on Windows in an isolated `XDG_CONFIG_HOME`).
-- [ ] Compatibility with the then-current OpenCode Desktop / server release on each release (0.2.0 RPC verified
+- [ ] Compatibility with the then-current OpenCode Desktop / server release on each release (0.3.0 RPC verified
       against OpenCode 2.6.6 server and CLI 2.6.7; Desktop window itself — UNKNOWN).
-- [ ] Owner publishes `0.2.0` to npm (2FA), verifies `opencode plugin add opencode-prompt-fixer@0.2.0`, and updates the
-      "Current state" section; the published `0.1.1` predates the 0.2.0 features.
-- [ ] Optional: measure Prompt Fixer with AB Lab in a separate experiment (`testedPlugins: ["opencode-prompt-fixer@0.2.0"]`
+- [ ] Optional: measure Prompt Fixer with AB Lab in a separate experiment (`testedPlugins: ["opencode-prompt-fixer@0.3.0"]`
       in `.opencode/ab-lab.jsonc`, not installed globally) to see whether prompt cleanup changes token use or quality.

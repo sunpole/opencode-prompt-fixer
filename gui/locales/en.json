@@ -127,5 +127,12 @@
   "panel.hookOptionHint": "Server options: autoFixOnSend, fixAmbiguous, preload, customFixes — in opencode.jsonc next to plugins.",
   "panel.privacy": "Prompt text is never logged or written to disk; history lives in memory only.",
   "cmd.openPanel": "Prompt Fixer: open panel",
-  "cmd.openPanelDesc": "Detailed panel: findings, edit and send history, dictionary, settings"
+  "cmd.openPanelDesc": "Detailed panel: findings, edit and send history, dictionary, settings",
+  "action.hidePanel": "Hide panel",
+  "panel.setShowBar": "Show the bar above the composer",
+  "panel.modules": "Loaded dictionaries: {{list}}",
+  "panel.moduleErrors": "Dictionary errors: {{list}}",
+  "panel.dictModulesHint": "Custom dictionaries: an npm package from GitHub (npm install github:owner/repo in the project; package name in options.dictionaries in opencode.jsonc) or a data folder in .opencode/prompt-fixer-dictionaries/<name>/ (.aff+.dic files, words.txt, words.json — picked up automatically).",
+  "cmd.togglePanel": "Prompt Fixer: show / hide panel",
+  "cmd.togglePanelDesc": "Hide or reopen the Prompt Fixer side panel"
 }

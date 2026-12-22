@@ -56,6 +56,7 @@ function createHarness() {
   const commands = []
   const rpcLog = []
   const layoutOpens = []
+  const layoutCalls = []
   const hookEntries = []
   const editors = []
   let resolvePick = null
@@ -157,7 +158,13 @@ function createHarness() {
                     version: "0.2.0-test",
                     rpcVersion: RPC_VERSION,
                     dictionaryLoaded: true,
-                    dictionary: { ruWords: 30000, enWords: 5000, dictionary: "dictionary-ru@3" },
+                    dictionary: {
+                      ruWords: 30000,
+                      enWords: 5000,
+                      dictionary: "dictionary-ru@3",
+                      modules: [{ id: "dictionary-ru@3", kind: "hunspell", words: 30000, loaded: true, source: "npm" }],
+                      moduleErrors: [],
+                    },
                     autoFixOnSend: true,
                     fixAmbiguous: false,
                     historyCount: hookEntries.length,
@@ -194,7 +201,17 @@ function createHarness() {
         }
       }
       if (name === "Theme") return { Current: () => ({ id: "dark", scheme: "dark" }), Changed: { Connect: (fn) => themeHandlers.push(fn) } }
-      if (name === "Layout") return { OpenPanel: (id, opts) => layoutOpens.push({ id, opts }) }
+      if (name === "Layout") {
+        return {
+          OpenPanel: (id, opts) => {
+            layoutOpens.push({ id, opts })
+            layoutCalls.push({ kind: "open", id, opts })
+          },
+          ClosePanel: (id, opts) => layoutCalls.push({ kind: "close", id, opts }),
+          HidePanel: (id, opts) => layoutCalls.push({ kind: "hide", id, opts }),
+          TogglePanel: (id, opts) => layoutCalls.push({ kind: "toggle", id, opts }),
+        }
+      }
       if (name === "Store") {
         return {
           Value: (name, initial) => {
@@ -289,7 +306,7 @@ function createHarness() {
     globalThis.task = originalTask
   }
   return {
-    ctx, ui, slotSpec, panelSpec, commands, rpcLog, layoutOpens, hookEntries, editors,
+    ctx, ui, slotSpec, panelSpec, commands, rpcLog, layoutOpens, layoutCalls, hookEntries, editors,
     render, renderPanel, panelTab, textOf, allNodes, find, byKey, buttonByKey, buttonByText,
     typeText, submit, settle, composerState,
     setResolvePick: (fn) => { resolvePick = fn },
@@ -770,6 +787,87 @@ test("GUI: команда toggle выключает и включает пров
     cmd.run()
     tree = await h.settle()
     assert.ok(tree && h.textOf(tree).includes("Найдено ошибок: 1"))
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: панель скрывается, полосу можно отключить, словари-модули видны", async () => {
+  const h = createHarness()
+  try {
+    assert.notEqual(h.panelSpec.first, true, "панель не навязывается первым табом")
+    assert.notEqual(h.panelSpec.fallback, true, "панель не назначается запасной принудительно")
+    const cmd = h.commands.find((c) => c.id === "toggle-panel")
+    assert.ok(cmd || h.commands.some((c) => c.id === "toggle-panel"), "команда показать/скрыть панель есть")
+    h.commands.find((c) => c.id === "toggle-panel").run()
+    assert.ok(h.layoutCalls.some((c) => c.kind === "toggle" && c.id === "prompt-fixer"), JSON.stringify(h.layoutCalls))
+    h.typeText("превет")
+    await h.settle()
+    const panel = h.renderPanel()
+    // кнопка «Скрыть панель» в шапке панели
+    h.byKey(panel, "pfp:close-panel").props.onPress()
+    assert.ok(h.layoutCalls.some((c) => c.kind === "close" && c.id === "prompt-fixer"), JSON.stringify(h.layoutCalls))
+    // словари-модули показаны в панели
+    h.byKey(panel, "pfp:refresh").props.onPress()
+    await h.settle(30)
+    const p2 = h.renderPanel()
+    const txt = h.textOf(p2)
+    assert.ok(txt.includes("Подключённые словари"), txt)
+    assert.ok(txt.includes("dictionary-ru@3"), txt)
+    // вкладка «Словарь» — подсказка про модули из GitHub и папку .opencode/prompt-fixer-dictionaries
+    const pc = h.panelTab("custom")
+    assert.ok(h.textOf(pc).includes(".opencode/prompt-fixer-dictionaries"), h.textOf(pc))
+    // настройка «Показывать полосу над полем ввода» скрывает полосу, панель остаётся доступной
+    const ps = h.panelTab("settings")
+    const sw = h.byKey(ps, "pfp:set-showbar")
+    assert.ok(sw && sw.props.checked === true)
+    sw.props.onChange({ checked: false })
+    assert.equal(h.storeData.get("settings").showBar, false)
+    assert.equal(h.render(), null, "полоса скрыта настройкой")
+    const panelStill = h.renderPanel()
+    assert.ok(panelStill && h.textOf(panelStill).includes("Prompt Fixer"), "панель остаётся доступной")
+    h.byKey(panelStill, "pfp:set-showbar").props.onChange({ checked: true })
+    assert.equal(h.storeData.get("settings").showBar, true)
+    const back = await h.settle()
+    assert.ok(back && h.textOf(back).includes("Найдено ошибок: 1"), "полоса вернулась")
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: «чтото» -> «что-то», свой вариант не сбрасывается при вводе", async () => {
+  const h = createHarness()
+  try {
+    h.typeText("чтото")
+    let tree = await h.settle(45)
+    let text = h.textOf(tree)
+    assert.ok(text.includes("Найдено ошибок: 1"), text)
+    h.byKey(tree, "pf:review").props.onPress()
+    tree = h.render()
+    text = h.textOf(tree)
+    assert.ok(text.includes("чтото  →  что-то"), "первый вариант — что-то: " + text)
+    const field = h.byKey(tree, "pf:custom")
+    assert.equal(field.props.editor.Text(), "что-то")
+    // печатаем в поле свой вариант: перерисовки на каждый символ нет, текст сохраняется
+    field.props.editor.SetText("что-то своё")
+    const btnBefore = h.byKey(tree, "pf:custom-apply")
+    assert.equal(btnBefore.props.disabled, false, "кнопка доступна до ввода")
+    tree = h.render()
+    assert.equal(h.byKey(tree, "pf:custom").props.editor.Text(), "что-то своё")
+    h.byKey(tree, "pf:custom-apply").props.onPress()
+    assert.equal(h.composerState.text, "что-то своё")
+    tree = await h.settle()
+    assert.ok(h.textOf(tree).includes("Ошибок не найдено"))
+
+    // Enter в поле (onSubmit) тоже применяет введённый вариант
+    h.typeText("ктото")
+    tree = await h.settle(45)
+    h.byKey(tree, "pf:review").props.onPress()
+    tree = h.render()
+    const f2 = h.byKey(tree, "pf:custom")
+    f2.props.onSubmit({ text: "кто-либо" })
+    assert.equal(h.composerState.text, "кто-либо")
+    await h.settle()
   } finally {
     h.restore()
   }

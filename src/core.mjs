@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.2.0"
+export const VERSION = "0.3.0"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 
@@ -163,6 +163,10 @@ const INFINITIVE_PREV = new Set([
 const THIRD_PERSON_PREV = new Set(["он", "она", "оно", "они"])
 const PRESENT_END_RE = /(ит|ет|ёт|ут|ют|ат|ят|тся)$/
 const INFINITIVE_END_RE = /(ть|ться)$/
+
+// Частицы, которые пишутся через дефис: «что-то», «кто-либо», «какой-нибудь», «кое-кто».
+const HYPHEN_PARTICLES = new Set(["то", "либо", "нибудь", "ка", "таки", "де", "с"])
+const HYPHEN_PREFIXES = new Set(["кое", "кой"])
 
 export function round2(n) {
   return Math.round(Number(n) * 100) / 100
@@ -476,15 +480,22 @@ function computeCyrillicCandidates(spell, lower, freq, prevLower) {
       /* словарь не должен ронять анализ */
     }
   }
-  // Слитное слово, которое делится на два словарных: «исправлениеошибок» -> «исправление ошибок».
-  if (lower.length >= 7 && spell && typeof spell.correct === "function") {
-    for (let i = 2; i <= lower.length - 3; i++) {
+  // Слитные слова: «чтото» -> «что-то» (частицы через дефис) или «исправлениеошибок» -> «исправление ошибок».
+  if (lower.length >= 4 && spell && typeof spell.correct === "function") {
+    for (let i = 2; i <= lower.length - 2; i++) {
       const a = lower.slice(0, i)
       const b = lower.slice(i)
       if (a.length < 2 || b.length < 2) continue
       if (!spell.correct(a) || !spell.correct(b)) continue
       const fa = freq ? Number(freq.get(a)) || 0 : 0
       const fb = freq ? Number(freq.get(b)) || 0 : 0
+      if (HYPHEN_PARTICLES.has(b) || HYPHEN_PREFIXES.has(a)) {
+        // «что-то», «кто-нибудь», «кое-кто» — почти всегда то, что имел в виду пользователь.
+        raw.push({ value: a + "-" + b, dist: 0.15, base: 0 })
+        raw.push({ value: a + " " + b, dist: 1.1, base: 0.2 })
+        continue
+      }
+      if (lower.length < 7) continue
       if ((!fa || !fb) && (a.length < 3 || b.length < 3)) continue
       raw.push({ value: a + " " + b, dist: 1.15, base: 0.2 })
     }

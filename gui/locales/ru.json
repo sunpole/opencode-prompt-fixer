@@ -127,5 +127,12 @@
   "panel.hookOptionHint": "Опции сервера: autoFixOnSend, fixAmbiguous, preload, customFixes — в opencode.jsonc рядом с plugins.",
   "panel.privacy": "Текст промпта не пишется в логи и на диск; история хранится только в памяти.",
   "cmd.openPanel": "Prompt Fixer: открыть панель",
-  "cmd.openPanelDesc": "Подробная панель: находки, история правок и отправок, словарь, настройки"
+  "cmd.openPanelDesc": "Подробная панель: находки, история правок и отправок, словарь, настройки",
+  "action.hidePanel": "Скрыть панель",
+  "panel.setShowBar": "Показывать полосу над полем ввода",
+  "panel.modules": "Подключённые словари: {{list}}",
+  "panel.moduleErrors": "Ошибки словарей: {{list}}",
+  "panel.dictModulesHint": "Свои словари: npm-пакет из GitHub (npm install github:owner/repo в проекте; имя пакета — в options.dictionaries в opencode.jsonc) или папка-данные в .opencode/prompt-fixer-dictionaries/<имя>/ (файлы .aff+.dic, words.txt, words.json — подхватываются автоматически).",
+  "cmd.togglePanel": "Prompt Fixer: показать / скрыть панель",
+  "cmd.togglePanelDesc": "Скрыть или снова открыть боковую панель Prompt Fixer"
 }

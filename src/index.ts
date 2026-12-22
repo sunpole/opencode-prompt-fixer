@@ -52,6 +52,20 @@ function cleanFixes(list, max = 100) {
   return out
 }
 
+/** Словарные модули из options.dictionaries: имя npm-пакета, путь от проекта или github:owner/repo. */
+function cleanModuleSpecs(list, max = 10) {
+  if (!Array.isArray(list)) return []
+  const out = []
+  for (const item of list) {
+    if (typeof item !== "string") continue
+    const s = item.trim().slice(0, 160)
+    if (!s || /[\r\n\0]/.test(s) || out.includes(s)) continue
+    out.push(s)
+    if (out.length >= max) break
+  }
+  return out
+}
+
 /**
  * Файл проекта <project>/.opencode/prompt-fixer-words.txt (строки, # — комментарий):
  *   слово            — разрешённое слово;
@@ -93,6 +107,8 @@ export default Plugin.define({
     const fixAmbiguous = options.fixAmbiguous === true
     const preload = options.preload !== false
     const optionFixes = cleanFixes(options.customFixes)
+    const dictionaryModules = cleanModuleSpecs(options.dictionaries)
+    const projectDirectory = ctx.location && typeof ctx.location.directory === "string" ? ctx.location.directory : ""
 
     // История автоисправлений hook при отправке — только в памяти сервера (не пишется на диск и в лог).
     // Нужна GUI-панели, чтобы показать, что именно изменено перед отправкой, и вернуть исходный текст.
@@ -107,7 +123,7 @@ export default Plugin.define({
     let dictPromise = null
     function getDict() {
       if (!dictPromise) {
-        dictPromise = loadDictionary().catch((e) => {
+        dictPromise = loadDictionary({ modules: dictionaryModules, projectDir: projectDirectory }).catch((e) => {
           dictPromise = null
           throw e
         })
@@ -305,7 +321,7 @@ export default Plugin.define({
           if (Array.isArray(prompt.files) && prompt.files.length) return
           try {
             const dict = await getDict()
-            const dir = ctx.location && ctx.location.directory ? ctx.location.directory : ""
+            const dir = projectDirectory || (ctx.location && ctx.location.directory ? ctx.location.directory : "")
             const project = await readProjectFile(dir)
             const fixes = [...optionFixes, ...project.fixes].filter((f, i, arr) => arr.findIndex((x) => x.from === f.from) === i)
             const res = analyze(text, {

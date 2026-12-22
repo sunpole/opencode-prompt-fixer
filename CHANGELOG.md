@@ -2,6 +2,19 @@
 
 All notable changes to `opencode-prompt-fixer` are recorded here.
 
+## 0.3.0 — 2026-12-22
+
+- **Fixed «Свой вариант» input.** Typing into the custom variant field no longer triggers a slot re-render on every keystroke (the field keeps focus and text); `ui.field` now also submits on Enter; «Применить свой»/«Запомнить» validate the value on press instead of relying on a re-rendered disabled state.
+- **Hide the UI when not needed.** The `Prompt Fixer` side panel is no longer forced as `first`/`fallback`; its header has a «Скрыть панель» button (`Layout.ClosePanel`), a new command `Prompt Fixer: показать / скрыть панель` toggles it, and a new setting `showBar` («Показывать полосу над полем ввода», default `true`) hides the composer bar completely while the panel/hook keep working. Command `toggle` still turns the check off.
+- **Hyphenated particles.** Glued words are resolved to hyphenated particles: `чтото → что-то`, `ктото → кто-то`, `както → как-то`, `гдето → где-то`, `когдато → когда-то`, `коечто → кое-что` (confident, top candidate); `что-то` and `что то` produce no findings.
+- **Dictionary modules.** New loader in `src/dictionary.mjs`:
+  - `options.dictionaries` in `opencode.jsonc` (≤ 10 entries): npm package / GitHub-installed package (`npm install github:owner/repo` in the project, then the package name in `dictionaries`), `github:owner/repo` (looks in `.opencode/prompt-fixer-dictionaries/<repo>`), or a project-relative path `./...`;
+  - auto-discovery of data-only folders in `<project>/.opencode/prompt-fixer-dictionaries/<name>/`: a `.aff`+`.dic` Hunspell pair, `words.txt` or `words.json` (no JS execution for auto-discovered folders);
+  - module formats: `{ aff, dic }` (Hunspell), `{ words }` / default array of words, or `{ correct, suggest }` spell object; word-list modules are merged into the spelling dictionary, Hunspell modules add a second checker; suggestions aggregate from all loaded dictionaries;
+  - `status`/panel show loaded modules (`dictionary.modules`) and `moduleErrors`; failures do not break the base dictionary.
+- Docs: `docs/DICTIONARIES.md` (module formats, GitHub install, auto-folder), README/SECURITY/PUBLISHING/VERIFICATION updated.
+- **Tests:** 44/44 PASS (27 engine + 17 GUI: hyphen particles, word-list module by path, auto-discovered project folder, missing module error, «чтото → что-то» in GUI, custom input without reset, Enter submit, panel close/toggle, `showBar`, loaded dictionaries in panel).
+
 ## 0.2.0 — 2026-12-22
 
 - **More Russian errors found.** Brand transliterations are no longer silently ignored: `опенкод` (removed from the built-in default words) → `OpenCode`, `виндовс` → `Windows`, `нпм` → `npm` and other common names (`GitHub`, `GitLab`, `Linux`, `macOS`, `MacBook`, `iPhone`, `iPad`, `Android`, `YouTube`, `Google`, `Telegram`, `WhatsApp`, `Photoshop`, `Figma`, `Notion`, `Discord`, `DeepSeek`, `OpenAI`) are flagged with the canonical spelling (`rule: brand_translit`, `kind: brand`); a word can still be whitelisted via custom words or the project file. New `-тся / -ться` rule: `должна появится → должна появиться`, `он учиться → он учится` (`tsya_infinitive`, `tsya_third_person`, `kind: grammar`).

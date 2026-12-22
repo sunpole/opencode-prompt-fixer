@@ -25,6 +25,7 @@ const DEFAULT_SETTINGS = {
   aiResolve: true,
   customWords: [],
   customFixes: [],
+  showBar: true,
 };
 
 module.exports = plugin.defineWindow((ctx) => {
@@ -126,6 +127,7 @@ module.exports = plugin.defineWindow((ctx) => {
       aiResolve: s.aiResolve !== false,
       customWords: words,
       customFixes: fixes,
+      showBar: s.showBar !== false,
     };
   }
 
@@ -269,6 +271,37 @@ module.exports = plugin.defineWindow((ctx) => {
     } catch {
       /* ignore */
     }
+    triggerChange();
+  }
+
+  function closePanel(sessionId) {
+    try {
+      if (Layout && typeof Layout.ClosePanel === "function") {
+        Layout.ClosePanel(PANEL_ID, sessionId ? { sessionId } : undefined);
+      } else if (Layout && typeof Layout.HidePanel === "function") {
+        Layout.HidePanel(PANEL_ID, sessionId ? { sessionId } : undefined);
+      }
+    } catch {
+      /* ignore */
+    }
+    triggerChange();
+  }
+
+  function togglePanel(sessionId) {
+    try {
+      if (Layout && typeof Layout.TogglePanel === "function") {
+        Layout.TogglePanel(PANEL_ID, sessionId ? { sessionId } : undefined);
+        return;
+      }
+    } catch {
+      /* ignore */
+    }
+    openPanel(sessionId);
+  }
+
+  function toggleShowBar() {
+    const s = readSettings();
+    saveSettings({ showBar: !s.showBar });
     triggerChange();
   }
 
@@ -769,11 +802,12 @@ module.exports = plugin.defineWindow((ctx) => {
     restoreText(target, noticeKey || "notice.restored");
   }
 
-  function applyCustomValue() {
+  function applyCustomValue(override) {
     if (state.busy) return;
     const issue = state.issues[state.selected];
     if (!issue) return;
-    const value = customValue().slice(0, 200);
+    const raw = override === undefined || override === null ? customValue() : String(override);
+    const value = raw.trim().slice(0, 200);
     if (!value) {
       setNotice("notice.customEmpty", "warning");
       triggerChange();
@@ -1175,13 +1209,15 @@ module.exports = plugin.defineWindow((ctx) => {
           placeholder: I18n.T("custom.placeholder"),
           grow: 1,
           minW: 140,
+          // Enter в поле сразу применяет введённый вариант (без перерисовки слота на каждый символ).
+          onSubmit: view.Handler((ev) => applyCustomValue(ev && ev.text !== undefined ? ev.text : undefined)),
         }),
         ui.button({
           key: "pf:custom-apply",
           text: I18n.T("action.applyCustom"),
           variant: "outline",
           size: "small",
-          disabled: busy || !customValue(),
+          disabled: busy,
           onPress: view.Handler(() => applyCustomValue()),
         }),
         ui.button({
@@ -1189,7 +1225,7 @@ module.exports = plugin.defineWindow((ctx) => {
           text: I18n.T("action.remember"),
           variant: "ghost",
           size: "small",
-          disabled: busy || !customFixFromIssue(it, customValue()),
+          disabled: busy,
           help: I18n.T("custom.rememberHelp"),
           onPress: view.Handler(() => rememberCustomFix()),
         }),
@@ -1307,7 +1343,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function buildTree(view, props) {
     const s = readSettings();
-    if (!s.enabled) return null;
+    if (!s.enabled || !s.showBar) return null;
     const text = readComposerText();
     const n = state.issues.length;
     // Показываем компактную полосу всегда, пока проверка включена (даже при пустом поле) — с кнопкой «Панель».
@@ -1480,6 +1516,16 @@ module.exports = plugin.defineWindow((ctx) => {
         ? I18n.T("panel.dictLoaded", { ru: dict && dict.ruWords ? dict.ruWords : "?", en: dict && dict.enWords ? dict.enWords : "?" })
         : I18n.T("panel.dictLoading");
       kids.push(ui.text(I18n.T("panel.serverInfo", { dict: dictText }), { key: "pfp:info", size: 11, color: "text-weak", wrap: true }));
+      const mods = dict && Array.isArray(dict.modules) ? dict.modules.filter((m) => m && m.loaded) : [];
+      if (mods.length) {
+        const list = mods.map((m) => String(m.id) + " (" + String(m.kind || "?") + (m.words ? ", " + String(m.words) : "") + ")").join("; ");
+        kids.push(ui.text(I18n.T("panel.modules", { list }), { key: "pfp:modules", size: 11, color: "text-weak", wrap: true }));
+      }
+      const errs = dict && Array.isArray(dict.moduleErrors) ? dict.moduleErrors : [];
+      if (errs.length) {
+        const list = errs.map((e) => String(e.id) + ": " + String(e.error)).join("; ");
+        kids.push(ui.text(I18n.T("panel.moduleErrors", { list }), { key: "pfp:module-errors", size: 11, color: "status-warning", wrap: true }));
+      }
     }
     const counts = state.counts && typeof state.counts === "object" ? Object.entries(state.counts) : [];
     if (counts.length) {
@@ -1735,6 +1781,7 @@ module.exports = plugin.defineWindow((ctx) => {
       kids.push(ui.col({ key: "pfp:words", w: "full", gap: 3, maxH: 180, scrollY: true }, rows));
     }
     kids.push(ui.text(I18n.T("panel.projectFile"), { key: "pfp:project-file", size: 10, color: "text-faint", wrap: true, selectable: true }));
+    kids.push(ui.text(I18n.T("panel.dictModulesHint"), { key: "pfp:dict-modules-hint", size: 10, color: "text-faint", wrap: true }));
     return ui.col({ key: "pfp:custom", w: "full", gap: 6 }, kids);
   }
 
@@ -1750,6 +1797,11 @@ module.exports = plugin.defineWindow((ctx) => {
         "pfp:row-enabled",
         "panel.setEnabled",
         ui.switch({ key: "pfp:set-enabled", checked: s.enabled, onChange: view.Handler((ev) => setEnabled(!!(ev && ev.checked))) }),
+      ),
+      row(
+        "pfp:row-showbar",
+        "panel.setShowBar",
+        ui.switch({ key: "pfp:set-showbar", checked: s.showBar, onChange: view.Handler(() => toggleShowBar()) }),
       ),
       row(
         "pfp:row-mode",
@@ -1791,6 +1843,15 @@ module.exports = plugin.defineWindow((ctx) => {
       ui.text(I18n.T("title"), { key: "pfp:title", size: 14, weight: "semibold", color: "text-strong", grow: 1, shrink: true, noWrap: true, truncate: true }),
     ];
     if (info && info.version) head.push(ui.badge({ key: "pfp:version", text: "v" + String(info.version), variant: "subtle" }));
+    head.push(
+      ui.button({
+        key: "pfp:close-panel",
+        text: I18n.T("action.hidePanel"),
+        variant: "ghost",
+        size: "small",
+        onPress: view.Handler(() => closePanel(props && props.sessionId)),
+      }),
+    );
     head.push(
       ui.button({
         key: "pfp:refresh",
@@ -1848,8 +1909,6 @@ module.exports = plugin.defineWindow((ctx) => {
     title: I18n.T("panel.title"),
     description: I18n.T("panel.subtitle"),
     width: 470,
-    first: true,
-    fallback: true,
     mobile: { title: I18n.T("panel.title"), order: 0, kind: "drawer" },
     render: (view, props) => renderPanel(view, props),
   });
@@ -1868,6 +1927,14 @@ module.exports = plugin.defineWindow((ctx) => {
     description: I18n.T("cmd.openPanelDesc"),
     keywords: "prompt fixer панель подробно история словарь настройки",
     run: () => openPanel(),
+  });
+
+  ctx.AddCommand({
+    id: "toggle-panel",
+    title: I18n.T("cmd.togglePanel"),
+    description: I18n.T("cmd.togglePanelDesc"),
+    keywords: "prompt fixer панель скрыть показать закрыть",
+    run: () => togglePanel(),
   });
 
   // ---------- subscriptions ----------
@@ -1946,8 +2013,8 @@ module.exports = plugin.defineWindow((ctx) => {
     if (customEditor && customEditor.Changed && typeof customEditor.Changed.Connect === "function") {
       customEditor.Changed.Connect((text) => {
         if (disposed || state.syncingCustom) return;
+        // Только запоминаем черновик; НЕ перерисовываем слот на каждый символ, чтобы поле не теряло ввод/фокус.
         state.customDraft = String(text == null ? "" : text);
-        triggerChange();
       });
     }
   } catch {
@@ -1955,9 +2022,9 @@ module.exports = plugin.defineWindow((ctx) => {
   }
   try {
     if (wordEditor && wordEditor.Changed && typeof wordEditor.Changed.Connect === "function") {
-      wordEditor.Changed.Connect(() => {
+      wordEditor.Changed.Connect((text) => {
         if (disposed) return;
-        triggerChange();
+        state.wordDraft = String(text == null ? "" : text);
       });
     }
   } catch {
