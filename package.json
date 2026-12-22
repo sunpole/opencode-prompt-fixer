@@ -1,0 +1,62 @@
+{
+  "name": "opencode-prompt-fixer",
+  "version": "0.1.0",
+  "description": "OpenCode V2 plugin (server + Desktop GUI) that finds typos, wrong keyboard layout, spacing and punctuation errors in the prompt and helps fix them before sending — one by one, all at once, or with context-aware auto-resolution of ambiguous cases",
+  "license": "MIT",
+  "author": "Anton Mahomedov (sunpole) (https://github.com/sunpole)",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sunpole/opencode-prompt-fixer.git"
+  },
+  "homepage": "https://github.com/sunpole/opencode-prompt-fixer#readme",
+  "bugs": {
+    "url": "https://github.com/sunpole/opencode-prompt-fixer/issues"
+  },
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./gui-experimental": "./gui/plugin.toml",
+    "./rpc": "./src/rpc.ts"
+  },
+  "files": [
+    "src",
+    "gui",
+    "data",
+    "docs",
+    "LICENSE",
+    "CREDITS.md",
+    "CONTRIBUTING.md",
+    "README.md",
+    "CHANGELOG.md",
+    "scripts/install.ps1",
+    "scripts/install.sh",
+    "scripts/sync-version.mjs"
+  ],
+  "scripts": {
+    "test": "node scripts/sync-version.mjs --check && node --test test/*.test.mjs",
+    "version:sync": "node scripts/sync-version.mjs",
+    "version:check": "node scripts/sync-version.mjs --check",
+    "prepublishOnly": "npm test"
+  },
+  "dependencies": {
+    "@opencode/plugin": "^2.6.6",
+    "dictionary-ru": "^3.0.0",
+    "nspell": "^2.1.5"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "opencode",
+    "opencode-plugin",
+    "opencode-desktop",
+    "opencode-v2",
+    "prompt",
+    "spellcheck",
+    "typo",
+    "russian",
+    "punctuation",
+    "keyboard-layout",
+    "text-correction"
+  ]
+}

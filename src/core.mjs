@@ -1,0 +1,934 @@
+// opencode-prompt-fixer — чистая логика анализа текста промпта (без зависимостей и без сети).
+// Используется серверной частью (src/index.ts), тестами и может быть вызвана отдельно.
+//
+// analyze(text, { spell, freq, commonEn, extraWords, maxIssues }) -> { issues, ... }
+//   spell: { correct(word): boolean, suggest?(word): string[] } — словарь русских слов (nspell + dictionary-ru)
+//   freq:  Map<lowercaseWord, count> — частоты слов (для ранжирования кандидатов)
+//   commonEn: Set<lowercaseWord> — частые английские слова (чтобы не «исправлять» их как раскладку)
+//   extraWords: string[] — пользовательские/проектные слова, которые не считаются ошибками
+//
+// Каждая находка (issue):
+//   { id, kind, rule, start, end, original, replacement, candidates: [{ value, score? }],
+//     ambiguous: boolean, note?: string }
+//   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
+//   Для вставки original === "".
+
+export const VERSION = "0.1.0"
+export const MAX_TEXT = 20000
+export const DEFAULT_MAX_ISSUES = 60
+
+const CYR = /[А-Яа-яЁё]/
+const LAT = /[A-Za-z]/
+const CYR_WORD = /^[А-Яа-яЁё]+$/
+const LAT_WORD = /^[A-Za-z]+$/
+
+// Слова, которые часто встречаются в промптах этого проекта и не должны считаться опечатками.
+export const DEFAULT_WORDS = [
+  "опенкод",
+  "опенкода",
+  "опенкоду",
+  "опенкоде",
+  "опенкодом",
+  "опенкоды",
+  "опенкодов",
+  "опенкодовский",
+  "опенкодовская",
+  "опенкодовское",
+  "опенкодовские",
+  "опенкоде",
+  "промпт",
+  "промпта",
+  "промпту",
+  "промпте",
+  "промптом",
+  "промпты",
+  "промптов",
+  "промптам",
+  "промптами",
+  "промптах",
+  "плагин",
+  "плагина",
+  "плагину",
+  "плагине",
+  "плагином",
+  "плагины",
+  "плагинов",
+  "плагинам",
+  "плагинами",
+  "плагинах",
+  "токен",
+  "токена",
+  "токену",
+  "токене",
+  "токеном",
+  "токены",
+  "токенов",
+  "токенам",
+  "токенами",
+  "токенах",
+  "контекст",
+  "контекста",
+  "контексту",
+  "контексте",
+  "контекстом",
+  "контексты",
+  "контекстов",
+  "контекстам",
+  "контекстами",
+  "контекстах",
+  "деплой",
+  "деплоя",
+  "деплою",
+  "деплое",
+  "деплоем",
+  "деплои",
+  "деплоев",
+  "деплоить",
+  "задеплоить",
+  "задеплоил",
+  "задеплой",
+  "ребейз",
+  "ребейза",
+  "ребейзу",
+  "ребейзе",
+  "ребейзом",
+  "ребейзить",
+  "форк",
+  "форка",
+  "форку",
+  "форке",
+  "форком",
+  "форки",
+  "форков",
+  "форкнуть",
+  "коммит",
+  "коммита",
+  "коммиту",
+  "коммите",
+  "коммитом",
+  "коммиты",
+  "коммитов",
+  "коммитить",
+  "закоммитить",
+  "дифф",
+  "диффа",
+  "диффу",
+  "диффе",
+  "диффом",
+  "диффы",
+  "фронтенд",
+  "фронтенда",
+  "фронтенду",
+  "фронтенде",
+  "бэкенд",
+  "бэкенда",
+  "бэкенду",
+  "бэкенде",
+  "рефакторинг",
+  "рефакторинга",
+  "рефакторингу",
+  "рефакторинге",
+  "рефакторить",
+  "отрефакторить",
+]
+
+export function round2(n) {
+  return Math.round(Number(n) * 100) / 100
+}
+
+// ---------------------------------------------------------------- раскладка клавиатуры
+
+const EN_TO_RU = {
+  q: "й", w: "ц", e: "у", r: "к", t: "е", y: "н", u: "г", i: "ш", o: "щ", p: "з",
+  "[": "х", "]": "ъ", a: "ф", s: "ы", d: "в", f: "а", g: "п", h: "р", j: "о",
+  k: "л", l: "д", ";": "ж", "'": "э", z: "я", x: "ч", c: "с", v: "м", b: "и",
+  n: "т", m: "ь", ",": "б", ".": "ю", "`": "ё",
+}
+
+const RU_TO_EN = {}
+for (const [en, ru] of Object.entries(EN_TO_RU)) {
+  if (LAT_WORD.test(en)) RU_TO_EN[ru] = en
+}
+
+/** Переводит символы из одной раскладки в другую по карте (регистр сохраняется). */
+export function convertLayout(text, map) {
+  let out = ""
+  for (const ch of String(text)) {
+    const low = ch.toLowerCase()
+    const mapped = map[low]
+    if (!mapped) {
+      out += ch
+      continue
+    }
+    out += ch === low ? mapped : mapped.toUpperCase()
+  }
+  return out
+}
+
+export function enToRu(text) {
+  return convertLayout(text, EN_TO_RU)
+}
+
+export function ruToEn(text) {
+  return convertLayout(text, RU_TO_EN)
+}
+
+// Латиница-двойник кириллицы (для слов со смешанной раскладкой: «cлово», «привeт»).
+const HOMOGLYPHS = {
+  a: "а", c: "с", e: "е", o: "о", p: "р", x: "х", y: "у", k: "к", m: "м",
+  t: "т", h: "н", b: "в", n: "п",
+}
+
+export function fixHomoglyphs(text) {
+  let out = ""
+  for (const ch of String(text)) {
+    const low = ch.toLowerCase()
+    const mapped = HOMOGLYPHS[low]
+    if (!mapped) {
+      out += ch
+      continue
+    }
+    out += ch === low ? mapped : mapped.toUpperCase()
+  }
+  return out
+}
+
+// Соседние клавиши (по физической раскладке QWERTY/ЙЦУКЕН).
+const ROWS = [
+  [["q", 0], ["w", 1], ["e", 2], ["r", 3], ["t", 4], ["y", 5], ["u", 6], ["i", 7], ["o", 8], ["p", 9], ["[", 10], ["]", 11]],
+  [["a", 0.5], ["s", 1.5], ["d", 2.5], ["f", 3.5], ["g", 4.5], ["h", 5.5], ["j", 6.5], ["k", 7.5], ["l", 8.5], [";", 9.5], ["'", 10.5]],
+  [["z", 1], ["x", 2], ["c", 3], ["v", 4], ["b", 5], ["n", 6], ["m", 7], [",", 8], [".", 9]],
+]
+const KEY_POS = new Map()
+const RU_TO_EN_LETTER = new Map()
+for (const [en, ru] of Object.entries(EN_TO_RU)) {
+  if (LAT_WORD.test(en)) RU_TO_EN_LETTER.set(ru, en)
+}
+for (let row = 0; row < ROWS.length; row++) {
+  for (const [key, x] of ROWS[row]) {
+    KEY_POS.set(key, { x, y: row })
+    const ru = EN_TO_RU[key]
+    if (ru) KEY_POS.set(ru, { x, y: row })
+  }
+}
+const ADJACENT = new Set()
+for (const [a, pa] of KEY_POS) {
+  for (const [b, pb] of KEY_POS) {
+    if (a === b) continue
+    if (Math.abs(pa.y - pb.y) <= 1 && Math.abs(pa.x - pb.x) <= 1.2) ADJACENT.add(a + "|" + b)
+  }
+}
+
+/** Стоимость замены символа: соседние клавиши дешевле. */
+export function keyCost(a, b) {
+  if (a === b) return 0
+  const la = a.toLowerCase()
+  const lb = b.toLowerCase()
+  if (ADJACENT.has(la + "|" + lb)) return 0.45
+  return 1
+}
+
+/** Взвешенное расстояние Дамерау—Левенштейна (транспозиция 0.7, соседние клавиши 0.45, вставка/удаление 0.9). */
+export function editCost(a, b) {
+  const s = String(a).toLowerCase()
+  const t = String(b).toLowerCase()
+  const n = s.length
+  const m = t.length
+  if (!n) return m * 0.9
+  if (!m) return n * 0.9
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0))
+  for (let i = 0; i <= n; i++) dp[i][0] = i * 0.9
+  for (let j = 0; j <= m; j++) dp[0][j] = j * 0.9
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const sub = s[i - 1] === t[j - 1] ? 0 : keyCost(s[i - 1], t[j - 1])
+      let best = Math.min(dp[i - 1][j] + 0.9, dp[i][j - 1] + 0.9, dp[i - 1][j - 1] + sub)
+      if (i > 1 && j > 1 && s[i - 1] === t[j - 2] && s[i - 2] === t[j - 1]) {
+        best = Math.min(best, dp[i - 2][j - 2] + 0.7)
+      }
+      dp[i][j] = best
+    }
+  }
+  return dp[n][m]
+}
+
+// ---------------------------------------------------------------- регистр
+
+/** Применяет регистр исходного слова к подсказке (нижний/Заглавный/ВЕРХНИЙ). */
+export function applyCase(original, suggestion) {
+  const src = String(original)
+  const sug = String(suggestion)
+  if (!sug) return sug
+  const letters = src.replace(/[^A-Za-zА-Яа-яЁё]/g, "")
+  if (letters.length > 1 && letters === letters.toUpperCase() && letters !== letters.toLowerCase()) return sug.toUpperCase()
+  if (letters === letters.toLowerCase()) return sug.toLowerCase()
+  if (letters.length && letters[0] === letters[0].toUpperCase() && letters.slice(1) === letters.slice(1).toLowerCase()) {
+    return sug.charAt(0).toUpperCase() + sug.slice(1)
+  }
+  return sug
+}
+
+// ---------------------------------------------------------------- служебные слова
+
+const RU_ALPHABET = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя"
+const EN_ALPHABET = "abcdefghijklmnopqrstuvwxyz"
+
+/** Все строки на расстоянии одного редактирования (удаление/вставка/замена/перестановка). */
+export function oneEdit(word) {
+  const w = String(word)
+  const n = w.length
+  const letters = CYR_WORD.test(w) ? RU_ALPHABET : EN_ALPHABET
+  const out = new Set()
+  for (let i = 0; i < n; i++) {
+    out.add(w.slice(0, i) + w.slice(i + 1))
+    for (const ch of letters) {
+      if (ch !== w[i]) out.add(w.slice(0, i) + ch + w.slice(i + 1))
+    }
+  }
+  for (let i = 0; i <= n; i++) {
+    for (const ch of letters) out.add(w.slice(0, i) + ch + w.slice(i))
+  }
+  for (let i = 0; i < n - 1; i++) {
+    if (w[i] !== w[i + 1]) out.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2))
+  }
+  out.delete(w)
+  return out
+}
+
+// ---------------------------------------------------------------- защищённые области
+
+const PROTECTED_PATTERNS = [
+  /```[\s\S]*?(?:```|$)/g,
+  /~~~[\s\S]*?(?:~~~|$)/g,
+  /`[^`\n]+`/g,
+  /https?:\/\/[^\s<>"'`]+/gi,
+  /www\.[^\s<>"'`]+/gi,
+  /!?\[[^\]\n]*\]\([^)\n]+\)/g,
+  /<[^>\n]{1,300}>/g,
+  /[A-Za-z]:[\\/][^\s,;!?()"'`]+/g,
+  /(?<![A-Za-zА-Яа-яЁё0-9_])[./~][A-Za-z0-9_][\w.-]*(?:\/[\w.-]+)+/g,
+  /@[\w./\\-]+/g,
+  /(?<![\wА-Яа-яЁё])\/[\w-]+/g,
+  /[\w.+-]+@[\w-]+\.[\w.-]+/g,
+  /\b[\w-]+\.(?:md|txt|json|jsonc|js|mjs|cjs|ts|tsx|jsx|py|html|css|yml|yaml|toml|exe|sh|ps1|bat|cmd|log|zip|png|jpg|jpeg|gif|webp|pdf|db|sqlite|lock|env|xml|svg)\b/gi,
+]
+
+/** Маска защищённых областей: 1 — код, ссылки, пути, @упоминания, слэш-команды, имена файлов. */
+export function buildMask(text) {
+  const mask = new Uint8Array(text.length)
+  for (const re of PROTECTED_PATTERNS) {
+    re.lastIndex = 0
+    let m
+    while ((m = re.exec(text))) {
+      const len = m[0].length
+      if (len === 0) {
+        re.lastIndex++
+        continue
+      }
+      for (let i = m.index; i < m.index + len && i < mask.length; i++) mask[i] = 1
+      if (re.lastIndex === m.index) re.lastIndex++
+    }
+  }
+  return mask
+}
+
+function isMasked(mask, start, end) {
+  for (let i = Math.max(0, start); i < end && i < mask.length; i++) if (mask[i]) return true
+  return false
+}
+
+// ---------------------------------------------------------------- словарь
+
+function isCorrect(spell, lower) {
+  if (!spell) return true
+  if (spell.correct(lower)) return true
+  if (lower.includes("ё") && spell.correct(lower.replaceAll("ё", "е"))) return true
+  return false
+}
+
+/** Ранжирование кандидатов: расстояние + частота слова + порядок словаря. Меньше score — лучше. */
+export function rankCandidates(originalLower, rawList, freq) {
+  const seen = new Map()
+  for (let idx = 0; idx < rawList.length; idx++) {
+    const raw = rawList[idx]
+    const value = typeof raw === "string" ? raw : raw.value
+    if (typeof value !== "string" || !value) continue
+    const base = typeof raw === "object" ? Number(raw.base) || 0 : 0
+    const low = value.toLowerCase()
+    if (low === originalLower) continue
+    const isSplit = /\s/.test(low)
+    const dist = typeof raw === "object" && Number.isFinite(raw.dist) ? raw.dist : isSplit ? 1.15 : editCost(originalLower, low)
+    if (!isSplit && dist > 3.2) continue
+    const key = low.replace(/\s+/g, "")
+    const f = freq && typeof freq.get === "function" ? Number(freq.get(key)) || 0 : 0
+    const freqBonus = f > 0 ? Math.min(1.15, Math.log10(1 + f) / 6.2) : 0
+    const orderBonus = Math.max(0, 0.12 - idx * 0.015)
+    const score = dist + base - 0.95 * freqBonus - orderBonus
+    const prev = seen.get(low)
+    if (!prev || score < prev.score) seen.set(low, { value, dist, freq: f, score })
+  }
+  return [...seen.values()].sort((a, b) => a.score - b.score)
+}
+
+function computeCyrillicCandidates(spell, lower, freq) {
+  const raw = []
+  const own = []
+  if (lower.length <= 14 && spell && typeof spell.correct === "function") {
+    for (const c of oneEdit(lower)) {
+      if (spell.correct(c)) own.push({ value: c, base: 0, dist: 1 })
+    }
+  }
+  for (const c of own) raw.push(c)
+  // Двухбуквенные опечатки ловит nspell.suggest; вызываем, когда своих кандидатов мало или нет.
+  if (spell && typeof spell.suggest === "function" && lower.length <= 16 && own.length <= 2) {
+    try {
+      const sug = spell.suggest(lower) || []
+      for (let i = 0; i < Math.min(sug.length, 12); i++) {
+        const c = String(sug[i] || "").toLowerCase()
+        if (c && c !== lower && !/\s/.test(c)) raw.push({ value: c, base: 0.12 + i * 0.01 })
+      }
+    } catch {
+      /* словарь не должен ронять анализ */
+    }
+  }
+  // Слитное слово, которое делится на два словарных: «исправлениеошибок» -> «исправление ошибок».
+  if (lower.length >= 7 && spell && typeof spell.correct === "function") {
+    for (let i = 2; i <= lower.length - 3; i++) {
+      const a = lower.slice(0, i)
+      const b = lower.slice(i)
+      if (a.length < 2 || b.length < 2) continue
+      if (!spell.correct(a) || !spell.correct(b)) continue
+      const fa = freq ? Number(freq.get(a)) || 0 : 0
+      const fb = freq ? Number(freq.get(b)) || 0 : 0
+      if ((!fa || !fb) && (a.length < 3 || b.length < 3)) continue
+      raw.push({ value: a + " " + b, dist: 1.15, base: 0.2 })
+    }
+  }
+  const ranked = rankCandidates(lower, raw, freq)
+  // Если лучший кандидат — разделение, а словарные кандидаты тоже есть, оставляем оба (пользователь выберет).
+  return ranked.filter((c) => c.freq > 0 || c.dist <= 1.01 || /\s/.test(c.value)).slice(0, 6)
+}
+
+// ---------------------------------------------------------------- пунктуация и пробелы
+
+const SUBORDINATORS = new Set([
+  "что", "чтобы", "если", "когда", "который", "которая", "которое", "которые",
+  "которого", "которой", "котором", "которому", "которую", "которым", "которыми", "которых",
+  "кто", "где", "куда", "откуда", "пока", "хотя", "поскольку",
+])
+
+const NO_COMMA_BEFORE = {
+  что: new Set(["потому", "так", "кроме", "то", "смотря", "судя", "несмотря", "ввиду", "благодаря", "вопреки", "вместо", "разве"]),
+  чтобы: new Set(["того", "тем", "затем", "для"]),
+  когда: new Set(["тогда", "то"]),
+  кто: new Set(["то"]),
+}
+
+const INTRO_SINGLE = new Set([
+  "например", "пожалуйста", "во-первых", "во-вторых", "в-третьих", "по-моему",
+  "следовательно", "итак",
+])
+const INTRO_K = new Set(["сожалению", "счастью"])
+
+const EMPHASIS_WORDS = new Set([
+  "очень", "давно", "много", "сильно", "быстро", "долго", "тихо", "громко", "мало",
+  "лучше", "хуже", "выше", "ниже", "дальше", "ближе", "раньше", "позже", "чаще", "реже",
+])
+const FUNC_WORDS = new Set([
+  "что", "это", "и", "в", "на", "не", "я", "ты", "он", "она", "мы", "вы", "они", "как",
+  "то", "а", "но", "так", "у", "к", "с", "о", "по", "за", "из", "от", "до", "для",
+])
+
+function prevNonSpace(text, pos) {
+  let i = pos - 1
+  while (i >= 0 && (text[i] === " " || text[i] === "\t" || text[i] === "\n" || text[i] === "\r")) i--
+  return i
+}
+
+function nextNonSpace(text, pos) {
+  let i = pos
+  while (i < text.length && (text[i] === " " || text[i] === "\t" || text[i] === "\n" || text[i] === "\r")) i++
+  return i
+}
+
+function isWordChar(ch) {
+  return !!ch && /[A-Za-zА-Яа-яЁё0-9]/.test(ch)
+}
+
+function addPunctuationIssues(text, mask, alphaWords, push) {
+  // 1. Пробел перед знаком препинания: «привет , как» -> «привет, как».
+  {
+    const re = /[ \t]+([,.;:!?])(?=\s|$|[А-Яа-яЁёA-Za-z])/g
+    let m
+    while ((m = re.exec(text))) {
+      const punctIdx = m.index + m[0].length - 1
+      const before = m.index - 1
+      if (before < 0) continue
+      if (mask[m.index] || mask[punctIdx] || mask[before]) continue
+      const prev = text[before]
+      const punct = text[punctIdx]
+      if (!isWordChar(prev) && !/[)\]»"']/.test(prev)) continue
+      if (punct === "." && (text[before] === "." || text[punctIdx + 1] === ".")) continue
+      if (punct === "," && /\d/.test(prev) && /\d/.test(text[punctIdx + 1] || "")) continue
+      const nextCh = text[punctIdx + 1] || ""
+      const tail = LAT.test(nextCh) || CYR.test(nextCh) ? punct + " " : punct
+      push({
+        kind: "space",
+        rule: "space_before_punct",
+        start: m.index,
+        end: punctIdx + 1,
+        original: text.slice(m.index, punctIdx + 1),
+        replacement: tail,
+        candidates: [{ value: tail }],
+        ambiguous: false,
+      })
+    }
+  }
+  // 2. Нет пробела после запятой/точки с запятой/двоеточия/!? перед словом: «привет,как» -> «привет, как».
+  {
+    const re = /([,;:!?])(?=[А-Яа-яЁёA-Za-z])/g
+    let m
+    while ((m = re.exec(text))) {
+      const idx = m.index
+      const before = idx - 1
+      if (before < 0) continue
+      if (mask[idx] || mask[before]) continue
+      const prev = text[before]
+      if (!isWordChar(prev) && !/[)\]»"']/.test(prev)) continue
+      push({
+        kind: "space",
+        rule: "space_after_punct",
+        start: idx + 1,
+        end: idx + 1,
+        original: "",
+        replacement: " ",
+        candidates: [{ value: " " }],
+        ambiguous: false,
+        note: text.slice(Math.max(0, idx - 6), idx + 6),
+      })
+    }
+  }
+  // 2б. Точка без пробела между русскими словами: «ошибок.то есть» -> «ошибок. То есть».
+  {
+    const re = /([А-Яа-яЁё]{3,})\.([А-Яа-яЁё]{2,})/g
+    let m
+    while ((m = re.exec(text))) {
+      const dot = m.index + m[1].length
+      if (mask[dot] || mask[m.index] || mask[dot + 1]) continue
+      const word = m[2]
+      const value = ". " + word.charAt(0).toUpperCase() + word.slice(1)
+      push({
+        kind: "space",
+        rule: "sentence_period",
+        start: dot,
+        end: dot + 1 + word.length,
+        original: "." + word,
+        replacement: value,
+        candidates: [{ value }],
+        ambiguous: false,
+      })
+    }
+  }
+  // 3. Запятая перед подчинительным союзом/союзным словом в середине предложения.
+  for (let i = 1; i < alphaWords.length; i++) {
+    const w = alphaWords[i]
+    if (!SUBORDINATORS.has(w.lower)) continue
+    if (mask[w.start]) continue
+    const prev = alphaWords[i - 1]
+    const between = text.slice(prev.end, w.start)
+    if (!/^[ \t\n]+$/.test(between)) continue // уже есть знак или это не соседние слова
+    if (prev.lower.length < 2) continue // «а что», «и если» — не трогаем
+    const skip = NO_COMMA_BEFORE[w.lower]
+    if (skip && skip.has(prev.lower)) continue
+    const next = alphaWords[i + 1]
+    if (!next) continue // союз в самом конце — не трогаем
+    if (w.lower === "что" && ["бы", "б", "ли", "нибудь"].includes(next.lower)) continue // «что бы», «что ли»
+    if (w.lower === "чтобы" && next.lower === "бы") continue
+    const gapHasNewline = between.includes("\n")
+    const tail = gapHasNewline ? "," + between.slice(between.lastIndexOf("\n")) : ", "
+    push({
+      kind: "punct",
+      rule: "comma_before_conjunction",
+      start: prev.end,
+      end: w.start,
+      original: between,
+      replacement: tail,
+      candidates: [{ value: tail }],
+      ambiguous: true,
+      note: w.lower,
+    })
+  }
+  // 3б. Запятая перед «но» между частями предложения.
+  for (let i = 1; i < alphaWords.length; i++) {
+    const w = alphaWords[i]
+    if (w.lower !== "но") continue
+    if (mask[w.start]) continue
+    const prev = alphaWords[i - 1]
+    const between = text.slice(prev.end, w.start)
+    if (!/^[ \t\n]+$/.test(between)) continue
+    if (prev.lower.length < 2) continue // «а но», «и но» не бывает; «но» в начале — не трогаем
+    const next = alphaWords[i + 1]
+    if (!next) continue
+    const tail = between.includes("\n") ? "," + between.slice(between.lastIndexOf("\n")) : ", "
+    push({
+      kind: "punct",
+      rule: "comma_before_but",
+      start: prev.end,
+      end: w.start,
+      original: between,
+      replacement: tail,
+      candidates: [{ value: tail }],
+      ambiguous: true,
+      note: w.lower,
+    })
+  }
+  // 4. Вводные слова: «например», «пожалуйста», «к сожалению» и др.
+  for (let i = 0; i < alphaWords.length; i++) {
+    const w = alphaWords[i]
+    const low = w.lower
+    let phraseStart = w.start
+    let phraseText = w.text
+    let intro = false
+    if (INTRO_SINGLE.has(low)) intro = true
+    if (INTRO_K.has(low) && i > 0 && alphaWords[i - 1].lower === "к" && /^[ \t]+$/.test(text.slice(alphaWords[i - 1].end, w.start))) {
+      intro = true
+      phraseStart = alphaWords[i - 1].start
+      phraseText = text.slice(phraseStart, w.end)
+    }
+    if (!intro) continue
+    if (mask[phraseStart] || mask[w.end - 1]) continue
+    const beforeIdx = prevNonSpace(text, phraseStart)
+    const afterIdx = nextNonSpace(text, w.end)
+    const beforeCh = beforeIdx >= 0 ? text[beforeIdx] : ""
+    const afterCh = afterIdx < text.length ? text[afterIdx] : ""
+    // Уже стоит запятая/тире/скобка/двоеточие — с этой стороны не вмешиваемся.
+    const beforeOk = isWordChar(beforeCh) || /[»"')\]]/.test(beforeCh)
+    const afterOk = isWordChar(afterCh)
+    const needBefore = beforeOk
+    const needAfter = afterOk
+    if (!needBefore && !needAfter) continue
+    // Если перед вводным словом стоит союз «а»/«и»/«но» или предлог «в»/«на»/«по» — запятая обычно перед ними,
+    // поэтому такие случаи не трогаем (меньше ложных срабатываний).
+    if (needBefore) {
+      const prevCh = text.slice(0, phraseStart).trimEnd()
+      const prevWordMatch = /([A-Za-zА-Яа-яЁё-]+)$/.exec(prevCh)
+      const pw = prevWordMatch ? prevWordMatch[1].toLowerCase() : ""
+      if (["а", "и", "но", "или", "в", "на", "по", "о", "об", "от", "до", "при"].includes(pw)) {
+        // «а например» -> «а, например» всё же нужна запятая после «а»; но безопаснее пропустить
+        if (INTRO_SINGLE.has(low)) continue
+      }
+    }
+    const replacement = (needBefore ? ", " : "") + phraseText + (needAfter ? "," : "")
+    if (replacement === phraseText) continue
+    // Если запятая нужна спереди — забираем пробелы перед словом, чтобы не получить «проверь , пожалуйста».
+    let start = phraseStart
+    if (needBefore) {
+      while (start > 0 && (text[start - 1] === " " || text[start - 1] === "\t")) start--
+    }
+    push({
+      kind: "punct",
+      rule: "intro_word",
+      start,
+      end: w.end,
+      original: text.slice(start, w.end),
+      replacement,
+      candidates: [{ value: replacement }],
+      ambiguous: true,
+      note: low,
+    })
+  }
+}
+
+// ---------------------------------------------------------------- основной анализ
+
+/**
+ * Анализ текста промпта. Возвращает находки, отсортированные по позиции.
+ * @param {string} text
+ * @param {{ spell?: any, freq?: Map<string, number>|null, commonEn?: Set<string>|null, extraWords?: string[]|null, maxIssues?: number }} [options]
+ */
+export function analyze(text, options = {}) {
+  const source = typeof text === "string" ? text : ""
+  const clipped = source.length > MAX_TEXT ? source.slice(0, MAX_TEXT) : source
+  const spell = options.spell || null
+  const freq = options.freq || null
+  const commonEn = options.commonEn || null
+  const maxIssues = Math.max(1, Math.min(200, Number.isFinite(Number(options.maxIssues)) ? Math.floor(Number(options.maxIssues)) : DEFAULT_MAX_ISSUES))
+  const extra = new Set()
+  for (const w of DEFAULT_WORDS) extra.add(w)
+  if (Array.isArray(options.extraWords)) {
+    for (const w of options.extraWords) {
+      const s = String(w == null ? "" : w).trim().toLowerCase()
+      if (s) extra.add(s)
+    }
+  }
+  const mask = buildMask(clipped)
+  const issues = []
+  const seenKeys = new Set()
+  function push(issue) {
+    if (issue.start < 0 || issue.end > clipped.length || issue.start > issue.end) return
+    const key = `${issue.start}:${issue.end}:${issue.replacement}`
+    if (seenKeys.has(key)) return
+    seenKeys.add(key)
+    issues.push(issue)
+  }
+
+  // Токены: слова, включая дефисные («что-то», «по-моему») — их нельзя разрывать на союз + частицу.
+  // Слова с цифрами и подчёркиваниями — идентификаторы, для проверки орфографии они не разбираются.
+  const tokens = []
+  {
+    const re = /[A-Za-zА-Яа-яЁё0-9_]+(?:-[A-Za-zА-Яа-яЁё0-9_]+)*/g
+    let m
+    while ((m = re.exec(clipped))) {
+      if (mask[m.index]) continue
+      if (/[\d_]/.test(m[0])) continue
+      if (!CYR.test(m[0]) && !LAT.test(m[0])) continue
+      tokens.push({ start: m.index, end: m.index + m[0].length, text: m[0], lower: m[0].toLowerCase() })
+      if (tokens.length > 4000) break
+    }
+  }
+  // Части дефисных слов проверяются по отдельности (что-то -> «что» + «то»), каждая со своими смещениями.
+  const words = []
+  for (const t of tokens) {
+    if (!t.text.includes("-")) {
+      words.push(t)
+      continue
+    }
+    let offset = 0
+    for (const part of t.text.split("-")) {
+      const start = t.start + offset
+      if (part) {
+        words.push({ start, end: start + part.length, text: part, lower: part.toLowerCase() })
+      }
+      offset += part.length + 1
+    }
+  }
+
+  // 1. Опечатки, раскладка, смешанные раскладки.
+  const cache = new Map()
+  for (const w of words) {
+    if (w.text.includes("-")) continue
+    const raw = w.text
+    const hasCyr = CYR.test(raw)
+    const hasLat = LAT.test(raw)
+    if (hasCyr && hasLat) {
+      const fixed = fixHomoglyphs(raw)
+      if (fixed !== raw && CYR_WORD.test(fixed) && isCorrect(spell, fixed.toLowerCase())) {
+        const value = applyCase(raw, fixed)
+        push({
+          kind: "layout",
+          rule: "mixed_layout",
+          start: w.start,
+          end: w.end,
+          original: raw,
+          replacement: value,
+          candidates: [{ value }],
+          ambiguous: false,
+        })
+      }
+      continue
+    }
+    if (hasCyr) {
+      if (raw.length < 3 || raw.length > 28) continue
+      if (raw === raw.toUpperCase() && raw.length <= 6) continue // аббревиатуры (ИИ, ВПН…)
+      if (extra.has(w.lower)) continue
+      if (isCorrect(spell, w.lower)) continue
+      let ranked = cache.get(w.lower)
+      if (ranked === undefined) {
+        ranked = spell ? computeCyrillicCandidates(spell, w.lower, freq) : []
+        cache.set(w.lower, ranked)
+      }
+      if (!ranked.length) continue
+      const top = ranked[0]
+      const candidates = ranked.slice(0, 4).map((c) => ({ value: applyCase(raw, c.value), score: round2(c.score) }))
+      const second = ranked[1]
+      const topIsSplit = /\s/.test(top.value)
+      const ambiguous = topIsSplit || (!!second && second.score - top.score < 0.35) || top.dist > 1.7
+      push({
+        kind: topIsSplit ? "split" : "typo",
+        rule: topIsSplit ? "word_split" : "spelling",
+        start: w.start,
+        end: w.end,
+        original: raw,
+        replacement: candidates[0].value,
+        candidates,
+        ambiguous,
+      })
+      continue
+    }
+    if (hasLat) {
+      if (raw.length < 3 || raw.length > 24) continue
+      if (raw === raw.toUpperCase() && raw.length <= 5) continue
+      if (commonEn && commonEn.has(w.lower)) continue
+      // Английская раскладка вместо русской: «ghbdtn» -> «привет».
+      const ru = enToRu(w.lower)
+      if (CYR_WORD.test(ru) && ru.length >= 4 && isCorrect(spell, ru)) {
+        const value = applyCase(raw, ru)
+        push({
+          kind: "layout",
+          rule: "en_layout",
+          start: w.start,
+          end: w.end,
+          original: raw,
+          replacement: value,
+          candidates: [{ value }],
+          ambiguous: false,
+        })
+      }
+    }
+  }
+
+  // 2. Русская раскладка вместо английской: «руддщ» -> «hello».
+  for (const w of words) {
+    if (!CYR_WORD.test(w.text)) continue
+    if (w.text.length < 4 || w.text.length > 20) continue
+    if (extra.has(w.lower)) continue
+    if (isCorrect(spell, w.lower)) continue
+    const en = ruToEn(w.lower)
+    if (LAT_WORD.test(en) && commonEn && commonEn.has(en)) {
+      const value = applyCase(w.text, en)
+      push({
+        kind: "layout",
+        rule: "ru_layout",
+        start: w.start,
+        end: w.end,
+        original: w.text,
+        replacement: value,
+        candidates: [{ value }],
+        ambiguous: false,
+      })
+    }
+  }
+
+  // 3. Слитные/раздельные слова и повторы (по соседним словам).
+  for (let i = 0; i + 1 < tokens.length; i++) {
+    const a = tokens[i]
+    const b = tokens[i + 1]
+    if (b.start - a.end !== 1 || clipped[a.end] !== " ") continue
+    if (!CYR.test(a.text) || !CYR.test(b.text)) continue
+    if (a.text.length < 2 || b.text.length < 2) continue
+
+    // Повтор слова: «это это».
+    if (a.lower === b.lower && a.lower.length >= 2 && !mask[a.start]) {
+      const value = a.text
+      push({
+        kind: "repeat",
+        rule: "repeated_word",
+        start: a.start,
+        end: b.end,
+        original: clipped.slice(a.start, b.end),
+        replacement: value,
+        candidates: [{ value }],
+        ambiguous: EMPHASIS_WORDS.has(a.lower) || !FUNC_WORDS.has(a.lower),
+      })
+      continue
+    }
+    if (a.text.includes("-") || b.text.includes("-")) continue
+    if (!CYR_WORD.test(a.text) || !CYR_WORD.test(b.text)) continue
+
+    // Слипшиеся слова: «исправл ение» -> «исправление» (хотя бы одно слово само по себе не словарное).
+    const aOk = isCorrect(spell, a.lower)
+    const bOk = isCorrect(spell, b.lower)
+    if (aOk && bOk) continue
+    const joined = a.lower + b.lower
+    if (joined.length < 4 || joined.length > 24) continue
+    if (!isCorrect(spell, joined)) continue
+    const f = freq ? Number(freq.get(joined)) || 0 : 0
+    if (!f && joined.length < 7) continue
+    const value = applyCase(a.text, joined)
+    push({
+      kind: "join",
+      rule: "word_join",
+      start: a.start,
+      end: b.end,
+      original: clipped.slice(a.start, b.end),
+      replacement: value,
+      candidates: [{ value }],
+      ambiguous: true,
+    })
+  }
+
+  // 4. Пробелы и пунктуация.
+  addPunctuationIssues(clipped, mask, tokens, push)
+
+  // Сортировка по позиции, назначение id, ограничение количества.
+  issues.sort((x, y) => x.start - y.start || x.end - y.end || String(x.rule).localeCompare(String(y.rule)))
+  const limited = issues.slice(0, maxIssues).map((it, idx) => ({
+    id: "i" + (idx + 1),
+    kind: it.kind,
+    rule: it.rule,
+    start: it.start,
+    end: it.end,
+    original: it.original,
+    replacement: it.replacement,
+    candidates: it.candidates && it.candidates.length ? it.candidates : [{ value: it.replacement }],
+    ambiguous: !!it.ambiguous,
+    note: it.note || "",
+  }))
+  const counts = {}
+  for (const it of limited) counts[it.kind] = (counts[it.kind] || 0) + 1
+  return {
+    issues: limited,
+    counts,
+    truncated: source.length > MAX_TEXT,
+    chars: clipped.length,
+    total: issues.length,
+  }
+}
+
+/** Применяет одну правку к тексту; возвращает новый текст или null, если правка устарела. */
+export function applyOne(text, issue, value) {
+  if (!issue || typeof text !== "string") return null
+  const replacement = value === undefined ? issue.replacement : value
+  if (text.slice(issue.start, issue.end) !== issue.original) return null
+  return text.slice(0, issue.start) + replacement + text.slice(issue.end)
+}
+
+/**
+ * Применяет набор правок (по умолчанию только уверенные). Правки применяются справа налево;
+ * пересекающиеся/устаревшие пропускаются. Возвращает { text, applied, skipped }.
+ */
+export function applyIssues(text, issues, options = {}) {
+  const includeAmbiguous = options.includeAmbiguous === true
+  const chosen = options.chosen && typeof options.chosen === "object" ? options.chosen : null
+  const list = (Array.isArray(issues) ? issues : [])
+    .filter((it) => it && (includeAmbiguous || !it.ambiguous))
+    .slice()
+    .sort((a, b) => b.start - a.start || b.end - a.end)
+  let out = String(text)
+  let applied = 0
+  let skipped = 0
+  let lastStart = Infinity
+  for (const it of list) {
+    if (it.end > lastStart) {
+      skipped++
+      continue
+    }
+    if (out.slice(it.start, it.end) !== it.original) {
+      skipped++
+      continue
+    }
+    let value = it.replacement
+    if (chosen && chosen[it.id] !== undefined) {
+      const idx = Number(chosen[it.id])
+      if (Number.isInteger(idx) && idx >= 0 && idx < it.candidates.length) value = it.candidates[idx].value
+    }
+    out = out.slice(0, it.start) + value + out.slice(it.end)
+    lastStart = it.start
+    applied++
+  }
+  return { text: out, applied, skipped }
+}
+
+export const RULES = Object.freeze({
+  spelling: "spelling",
+  word_split: "word_split",
+  word_join: "word_join",
+  en_layout: "en_layout",
+  ru_layout: "ru_layout",
+  mixed_layout: "mixed_layout",
+  space_before_punct: "space_before_punct",
+  space_after_punct: "space_after_punct",
+  comma_before_conjunction: "comma_before_conjunction",
+  intro_word: "intro_word",
+  repeated_word: "repeated_word",
+})

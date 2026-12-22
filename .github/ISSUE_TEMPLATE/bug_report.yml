@@ -1,0 +1,61 @@
+name: Bug report
+description: Something does not work as expected
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug! **Do not paste your real prompts, file contents, API keys, tokens, or service passwords.**
+        Prompt Fixer reads the prompt text to find errors; replace examples with short made-up Russian phrases such as
+        `превет ,как дела?` and redact local paths if they are private.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What did you expect, and what happened instead?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open OpenCode Desktop (or run `opencode run`)...
+        2. Type: "превет ,как дела?"
+        3. Click "Разобрать" / "Исправить всё" ...
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version or commit
+      placeholder: "0.1.0 or #v0.1.0 / commit hash"
+    validations:
+      required: true
+  - type: input
+    id: opencode-version
+    attributes:
+      label: OpenCode Desktop and/or server version
+      description: Settings → About, `opencode --version`, or the desktop install manifest.
+      placeholder: "2.6.6"
+    validations:
+      required: true
+  - type: dropdown
+    id: mode
+    attributes:
+      label: Mode
+      options:
+        - Ask (Спрашивать)
+        - Auto (Авто)
+        - Prompt hook on send (autoFixOnSend)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant log lines (redacted)
+      description: Optional. Only lines mentioning `[prompt-fixer]` or a toast/notice text; never paste whole prompts or local paths with private names.
+      render: text
+    validations:
+      required: false

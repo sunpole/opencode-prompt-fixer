@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest an improvement or a new check
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What text are you trying to fix, and what does Prompt Fixer miss or do wrong today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Example rule, UI change, or an `opencode.jsonc` option. Made-up phrases only, no private prompts.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+    validations:
+      required: false
+  - type: input
+    id: opencode-version
+    attributes:
+      label: OpenCode Desktop / server version
+      placeholder: "2.6.6"
+    validations:
+      required: false
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: This request contains no secrets, private prompts, or personal data.
+          required: true

@@ -1,0 +1,270 @@
+import test from "node:test"
+import assert from "node:assert/strict"
+import {
+  analyze,
+  applyIssues,
+  applyOne,
+  editCost,
+  enToRu,
+  ruToEn,
+  fixHomoglyphs,
+  applyCase,
+  buildMask,
+  oneEdit,
+} from "../src/core.mjs"
+import { loadDictionary, parseFrequencyLines } from "../src/dictionary.mjs"
+
+let dict
+test.before(async () => {
+  dict = await loadDictionary()
+})
+
+function run(text, extra = {}) {
+  return analyze(text, { spell: dict.spell, freq: dict.freq, commonEn: dict.commonEn, ...extra })
+}
+function byRule(res, rule) {
+  return res.issues.filter((i) => i.rule === rule)
+}
+function fixAll(text, extra = {}) {
+  const r = run(text, extra)
+  return applyIssues(text, r.issues, { includeAmbiguous: true }).text
+}
+
+// ---------------------------------------------------------------- утилиты
+
+test("утилиты: раскладка, двойники, регистр, расстояние", () => {
+  assert.equal(enToRu("ghbdtn"), "привет")
+  assert.equal(enToRu("Ghbdtn"), "Привет")
+  assert.equal(ruToEn("привет"), "ghbdtn")
+  assert.equal(fixHomoglyphs("cлово"), "слово")
+  assert.equal(applyCase("Превет", "привет"), "Привет")
+  assert.equal(applyCase("ПРЕВЕТ", "привет"), "ПРИВЕТ")
+  assert.equal(applyCase("превет", "Привет"), "привет")
+  assert.equal(editCost("привет", "привет"), 0)
+  assert.ok(editCost("привет", "приввет") === 0.9, "вставка буквы 0.9")
+  assert.ok(editCost("привет", "приветик") > 1)
+  assert.equal(editCost("привет", "привте"), 0.7, "перестановка соседних букв 0.7")
+  assert.ok(editCost("код", "код") === 0)
+  assert.ok(oneEdit("дом").has("дома"))
+  const mask = buildMask("код `x = 1` и https://example.com/ghbdtn и /ab-report и src/index.ts")
+  assert.equal(mask[0], 0)
+  assert.equal(mask["код `x = 1` и https://example.com/ghbdtn".indexOf("ghbdtn")], 1)
+  assert.equal(mask["код `x = 1` и https://example.com/ghbdtn и /ab-report".indexOf("ab-report")], 1)
+})
+
+test("частотный список разбирается в Map", () => {
+  const m = parseFrequencyLines(["привет 100", "", "мир 20", "мир 5"])
+  assert.equal(m.get("привет"), 100)
+  assert.equal(m.get("мир"), 20)
+  assert.equal(m.size, 2)
+})
+
+// ---------------------------------------------------------------- опечатки и раскладка
+
+test("опечатка: превет -> привет, исправление -> исправление", () => {
+  const r = run("превет как дела")
+  assert.equal(r.issues.length, 1)
+  const it = r.issues[0]
+  assert.equal(it.kind, "typo")
+  assert.equal(it.rule, "spelling")
+  assert.equal(it.original, "превет")
+  assert.equal(it.replacement, "привет")
+  assert.equal(it.candidates[0].value, "привет")
+  assert.equal(it.ambiguous, false, "лучший кандидат явно впереди")
+  assert.equal(fixAll("исправлние ошибок"), "исправление ошибок")
+  assert.equal(fixAll("прогрмма для компютера"), "программа для компьютера")
+  assert.equal(fixAll("Превет, мир"), "Привет, мир")
+})
+
+test("спорная опечатка: настроика -> настройка/настроила (ambiguous)", () => {
+  const r = run("настроика плагина")
+  const it = r.issues.find((i) => i.kind === "typo")
+  assert.ok(it, "опечатка найдена")
+  assert.equal(it.ambiguous, true)
+  assert.ok(it.candidates.length >= 2)
+  assert.ok(it.candidates.some((c) => c.value === "настройка"))
+  assert.ok(it.candidates.some((c) => c.value === "настроила"))
+  assert.equal(it.candidates[0].value, "настройка")
+})
+
+test("раскладка: ghbdtn -> привет, руддщ -> hello, cлово -> слово", () => {
+  const r1 = run("ghbdtn как дела")
+  const l1 = r1.issues.find((i) => i.rule === "en_layout")
+  assert.ok(l1)
+  assert.equal(l1.original, "ghbdtn")
+  assert.equal(l1.replacement, "привет")
+  assert.equal(l1.ambiguous, false)
+
+  assert.equal(fixAll("Ghbdtn мир"), "Привет мир")
+
+  const r2 = run("руддщ мир")
+  const l2 = r2.issues.find((i) => i.rule === "ru_layout")
+  assert.ok(l2, "русская раскладка вместо английской")
+  assert.equal(l2.replacement, "hello")
+
+  const r3 = run("cлово")
+  const l3 = r3.issues.find((i) => i.rule === "mixed_layout")
+  assert.ok(l3)
+  assert.equal(l3.replacement, "слово")
+})
+
+test("настоящие английские слова не считаются раскладкой", () => {
+  const r = run("prompt fixer and hello world")
+  assert.equal(r.issues.length, 0)
+})
+
+// ---------------------------------------------------------------- слитно/раздельно/повторы
+
+test("слипшиеся слова: исправлениеошибок -> исправление ошибок (ambiguous)", () => {
+  const r = run("исправлениеошибок в опенкоде")
+  assert.equal(r.issues.length, 1)
+  const it = r.issues[0]
+  assert.equal(it.kind, "split")
+  assert.equal(it.replacement, "исправление ошибок")
+  assert.equal(it.ambiguous, true)
+  assert.equal(fixAll("исправлениеошибок в тексте"), "исправление ошибок в тексте")
+})
+
+test("разорванное слово: исправл ение -> исправление", () => {
+  const r = run("исправл ение ошибок")
+  const it = r.issues.find((i) => i.kind === "join")
+  assert.ok(it)
+  assert.equal(it.replacement, "исправление")
+  assert.equal(it.ambiguous, true)
+})
+
+test("повтор слова: это это -> это (уверенно), очень очень -> спорно", () => {
+  const r1 = run("я хочу чтобы ты проверил это это")
+  const rep = r1.issues.find((i) => i.kind === "repeat")
+  assert.ok(rep)
+  assert.equal(rep.original, "это это")
+  assert.equal(rep.replacement, "это")
+  assert.equal(rep.ambiguous, false)
+  const r2 = run("очень очень хорошо")
+  const rep2 = r2.issues.find((i) => i.kind === "repeat")
+  assert.ok(rep2)
+  assert.equal(rep2.ambiguous, true)
+})
+
+// ---------------------------------------------------------------- пробелы и пунктуация
+
+test("пробелы у знаков: привет ,как дела ? -> привет, как дела?", () => {
+  const r = run("привет ,как дела ?")
+  assert.equal(r.issues.length, 2)
+  assert.ok(r.issues.every((i) => i.kind === "space" && i.ambiguous === false))
+  assert.equal(applyIssues("привет ,как дела ?", r.issues, {}).text, "привет, как дела?")
+})
+
+test("пробел после точки: ошибок.то есть -> ошибок. То есть", () => {
+  const r = run("ошибок.то есть")
+  const it = r.issues.find((i) => i.rule === "sentence_period")
+  assert.ok(it)
+  assert.equal(it.replacement, ". То")
+  assert.equal(fixAll("ошибок.то есть"), "ошибок. То есть")
+  assert.equal(run("т.е. так").issues.filter((i) => i.rule === "sentence_period").length, 0)
+})
+
+test("запятая перед союзом: думаю что -> думаю, что; исключения не трогаем", () => {
+  assert.equal(fixAll("я думаю что он придет"), "я думаю, что он придет")
+  assert.equal(fixAll("нужно чтобы плагин работал"), "нужно, чтобы плагин работал")
+  assert.equal(fixAll("сделай так чтобы всё работало"), "сделай так, чтобы всё работало")
+  assert.equal(fixAll("я не знаю что делать"), "я не знаю, что делать")
+  // фиксированные сочетания и гифенные слова
+  assert.equal(byRule(run("я знаю потому что он придет"), "comma_before_conjunction").length, 0)
+  assert.equal(byRule(run("так что ничего не выйдет"), "comma_before_conjunction").length, 0)
+  assert.equal(byRule(run("есть что-то ещё"), "comma_before_conjunction").length, 0)
+  assert.equal(byRule(run("что-то пошло не так"), "comma_before_conjunction").length, 0)
+  // вставка заменяет пробел перед союзом, а не добавляет запятую после пробела
+  const r = run("я думаю что он")
+  assert.equal(r.issues[0].original, " ")
+  assert.equal(r.issues[0].replacement, ", ")
+  assert.equal(r.issues[0].ambiguous, true)
+})
+
+test("запятая перед но", () => {
+  assert.equal(fixAll("я пришёл но забыл ключи"), "я пришёл, но забыл ключи")
+  assert.equal(byRule(run("но это не точно"), "comma_before_but").length, 0)
+})
+
+test("вводные слова: пожалуйста, например, к сожалению", () => {
+  assert.equal(fixAll("проверь пожалуйста код"), "проверь, пожалуйста, код")
+  assert.equal(fixAll("сделай пожалуйста так чтобы всё работало"), "сделай, пожалуйста, так, чтобы всё работало")
+  assert.equal(fixAll("Например это важно"), "Например, это важно")
+  assert.equal(fixAll("к сожалению я не знаю"), "к сожалению, я не знаю")
+  assert.equal(fixAll("проверь, пожалуйста, код"), "проверь, пожалуйста, код", "уже исправленное не меняется")
+  assert.equal(byRule(run("пожалуйста"), "intro_word").length, 0, "одно слово без контекста не трогаем")
+})
+
+test("чистый текст: находок нет", () => {
+  const r = run("проверь логи раз два три")
+  assert.equal(r.issues.length, 0)
+  assert.equal(fixAll("привет, как дела? всё хорошо."), "привет, как дела? всё хорошо.")
+})
+
+// ---------------------------------------------------------------- защищённые области и лимиты
+
+test("код, ссылки, пути, упоминания, команды и идентификаторы не трогаем", () => {
+  const text =
+    "исправь фнкцыю в `const ghbdtn = 1` и```\nghbdtn\n```\nи в src/ghbdtn.ts, @ghbdtn, /ab-report, https://ghbdtn.ru/превет, mail@ghbdtn.ru, а то превет"
+  const r = run(text)
+  assert.equal(r.issues.length, 1, JSON.stringify(r.issues))
+  assert.equal(r.issues[0].original, "превет")
+  assert.equal(r.issues[0].replacement, "привет")
+  assert.equal(fixAll("foo_bar1 и test2case и x86_64"), "foo_bar1 и test2case и x86_64")
+})
+
+test("слова из встроенного словаря проекта не считаются опечатками", () => {
+  const r = run("исправлние в опенкоде и промпте с плагином")
+  assert.equal(byRule(r, "spelling").length, 1)
+  assert.equal(byRule(r, "spelling")[0].replacement, "исправление")
+  const r2 = run("исправлние в моёмслове", { extraWords: ["моёмслове"] })
+  assert.equal(byRule(r2, "spelling").length, 1)
+})
+
+test("лимит находок и усечение длинного текста", () => {
+  const many = "превет ".repeat(20) + "зделать ".repeat(10)
+  const r = run(many, { maxIssues: 5 })
+  assert.equal(r.issues.length, 5)
+  assert.ok(r.total > 5)
+  const long = "а".repeat(20010)
+  const r2 = run(long)
+  assert.equal(r2.truncated, true)
+  assert.equal(r2.chars, 20000)
+})
+
+// ---------------------------------------------------------------- применение правок
+
+test("applyIssues: только уверенные по умолчанию, спорные — по флагу", () => {
+  const text = "превет я думаю что он придет"
+  const r = run(text)
+  const confident = applyIssues(text, r.issues, {})
+  assert.equal(confident.text, "привет я думаю что он придет")
+  assert.equal(confident.applied, 1)
+  assert.ok(r.issues.some((it) => it.ambiguous), "спорная запятая в списке есть")
+  const all = applyIssues(text, r.issues, { includeAmbiguous: true })
+  assert.equal(all.text, "привет я думаю, что он придет")
+})
+
+test("applyIssues: выбор варианта через chosen и пропуск устаревших", () => {
+  const text = "зделать это"
+  const r = run(text)
+  const it = r.issues.find((i) => i.kind === "typo")
+  assert.ok(it)
+  const idx = it.candidates.findIndex((c) => c.value === "сделать")
+  assert.ok(idx >= 0, "среди кандидатов есть «сделать»")
+  const res = applyIssues(text, r.issues, { includeAmbiguous: true, chosen: { [it.id]: idx } })
+  assert.equal(res.text, "сделать это")
+  assert.equal(applyOne("другой текст", it), null, "устаревшая правка не применяется")
+  assert.equal(applyOne("превет мир", { start: 0, end: 6, original: "превет", replacement: "привет" }), "привет мир")
+})
+
+test("сценарий из диктовки: союзы, вводные и слипшиеся слова", () => {
+  const text = "настроиться чтобы мы получили результаты, например исправлениеошибок и проверятьточка"
+  const r = run(text)
+  const rules = r.issues.map((i) => i.rule)
+  assert.ok(rules.includes("comma_before_conjunction"))
+  assert.ok(rules.includes("intro_word"))
+  assert.ok(rules.includes("word_split"))
+  const fixed = applyIssues(text, r.issues, { includeAmbiguous: true }).text
+  assert.equal(fixed, "настроиться, чтобы мы получили результаты, например, исправление ошибок и проверять точка")
+})
