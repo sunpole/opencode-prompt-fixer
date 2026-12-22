@@ -1,5 +1,7 @@
 # Prompt Fixer
 
+[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-40%2F40-brightgreen)](PUBLISHING.md)
+
 **OpenCode V2 server plugin + OpenCode Desktop GUI plugin that proofreads Russian prompts before sending: typos,
 keyboard layout, brand transliterations, -тся/-ться, spacing and punctuation — with a persistent details panel,
 custom variants, multi-step undo/redo and send history.**
@@ -15,6 +17,12 @@ CLI 2.6.7. GUI-часть проверена mock-хостом OpenCode Desktop 
 
 OpenCode и OpenCode Desktop развивает команда OpenCode ([opencode.ai](https://opencode.ai)); это неофициальный
 community-плагин, не связанный с командой OpenCode и не одобренный ею.
+
+## Why use it
+
+- Catch typos, wrong keyboard layout, brand transliterations, spacing and punctuation mistakes in Russian prompts before they are sent.
+- Review issues right above the composer: fix one by one, fix all, use custom variants, undo/redo, or let context-aware auto-resolution handle ambiguous cases.
+- Protects code blocks, URLs, paths, @mentions and e-mail from edits; keeps a details panel and history; runs locally inside OpenCode Desktop.
 
 ---
 

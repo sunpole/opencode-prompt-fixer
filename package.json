@@ -57,6 +57,15 @@
     "russian",
     "punctuation",
     "keyboard-layout",
-    "text-correction"
+    "text-correction",
+    "desktop-plugin",
+    "proofreading",
+    "spell-check",
+    "russian-language",
+    "typo-detection",
+    "text-check",
+    "composer",
+    "developer-tools",
+    "productivity"
   ]
 }
