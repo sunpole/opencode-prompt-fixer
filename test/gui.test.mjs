@@ -195,7 +195,7 @@ function createHarness() {
     try { if (typeof cleanup === "function") cleanup() } catch {}
     globalThis.task = originalTask
   }
-  return { ctx, ui, slotSpec, commands, rpcLog, render, textOf, allNodes, find, byKey, buttonByKey, buttonByText, typeText, settle, composerState, setResolvePick: (fn) => { resolvePick = fn }, storeData, restore }
+  return { ctx, ui, slotSpec, commands, rpcLog, render, textOf, allNodes, find, byKey, buttonByKey, buttonByText, typeText, settle, composerState, setResolvePick: (fn) => { resolvePick = fn }, storeData, storeSet: (name, value) => { storeData.set(name, value); for (const fn of storeHandlers.slice()) fn(value) }, restore }
 }
 
 test("GUI: слот composer.before, команда и локальные ключи", () => {
@@ -344,6 +344,24 @@ test("GUI: режим «Авто» — спорные места подбира�
     assert.ok(resolveCall.input.items.every((it) => it.candidates.length >= 2))
     const finalTree = h.render()
     assert.ok(h.textOf(finalTree).includes("Ошибок не найдено"))
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: обрезанный список показывает общее число находок (n из total)", async () => {
+  const h = createHarness()
+  try {
+    await h.settle(10)
+    h.storeSet("settings", { enabled: true, mode: "ask", maxIssues: 5, aiResolve: true, customWords: [] })
+    h.typeText("превет, исправлние, прогрмма, компютера, настроика, почиму, пажалуста, зделать")
+    const tree = await h.settle(40)
+    const text = h.textOf(tree)
+    assert.ok(text.includes("Найдено ошибок: 5 из 8"), "счётчик честно показывает лимит и общее число: " + text)
+    h.byKey(tree, "pf:review").props.onPress()
+    const expanded = h.textOf(h.render())
+    assert.ok(expanded.includes("Пункт 1 из 5"), "в списке 5 пунктов по лимиту")
+    assert.ok(expanded.includes("… и ещё 3"), "подсказка про остальные находки")
   } finally {
     h.restore()
   }

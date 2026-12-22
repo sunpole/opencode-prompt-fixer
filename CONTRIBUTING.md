@@ -1,7 +1,7 @@
 # CONTRIBUTING
 
 1. Прочитайте `AGENTS.md`, `TZ.md`, `README.md`.
-2. `npm install`, затем `npm test` — 29/29 PASS (Node.js 20+).
+2. `npm install`, затем `npm test` — 30/30 PASS (Node.js 20+).
 3. Структура: `src/core.mjs` — чистая логика (без импортов, легко тестировать); `src/dictionary.mjs` — загрузка
    словаря и частот; `src/rpc-contract.mjs` / `src/rpc.ts` / `src/index.ts` — серверная часть OpenCode V2;
    `gui/init.js` + `gui/plugin.toml` + `gui/locales/*.json` — GUI OpenCode Desktop (contract 1.22); `data/` — частоты.

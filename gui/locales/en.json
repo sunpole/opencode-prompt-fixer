@@ -3,6 +3,7 @@
   "status.checking": "Checking text…",
   "status.clean": "No errors found",
   "status.found": "Found: {{n}}",
+  "status.foundTotal": "Found: {{n}} of {{total}}",
   "status.error": "Check failed: {{message}}",
   "status.disabled": "Check disabled",
   "issue.position": "Item {{i}} of {{n}}",

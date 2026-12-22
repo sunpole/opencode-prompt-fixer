@@ -3,6 +3,7 @@
   "status.checking": "Проверяю текст…",
   "status.clean": "Ошибок не найдено",
   "status.found": "Найдено ошибок: {{n}}",
+  "status.foundTotal": "Найдено ошибок: {{n}} из {{total}}",
   "status.error": "Проверка не удалась: {{message}}",
   "status.disabled": "Проверка выключена",
   "issue.position": "Пункт {{i}} из {{n}}",

@@ -6,18 +6,18 @@
   `bea2e8e`, MIT License; description, 12 topics, issues, private vulnerability reporting enabled, wiki/projects off;
   internal notes `AGENTS.md`, `TZ.md`, `CONTINUE_HERE.md`, `VERSION.txt` are kept only locally and are not in the
   public history).
-- Releases/tags: `v0.1.0` (annotated tag + GitHub Release, 2026-12-22).
+- Releases/tags: `v0.1.0` and `v0.1.1` (annotated tags + GitHub Releases, 2026-12-22; 0.1.1 fixes the truncated error-list counter: `Найдено ошибок: N из M`, uDesign `AUDIT-0009` / `CASE-0013`).
 - npm package: **not published yet** — `npm publish --access public` on 2026-12-22 from the agent shell stopped with
   `EOTP` ("This operation requires a one-time password", browser authentication), so nothing was created in the
-  registry (`npm view opencode-prompt-fixer version` → 404; the name `opencode-prompt-fixer` is free). The tarball is
-  ready (`npm pack --dry-run`: 22 files, 262.8 kB packed / 791.4 kB unpacked, shasum
-  `c9a40ec179f1298a903129765af474c642b1e0b3`). **Owner action:** in `E:\!CODE_CLUB\2026\060_opencode-prompt-fixer`
-  run `npm publish --access public` and confirm the one-time password in the browser, then check
-  `npm view opencode-prompt-fixer version` → `0.1.0` and `opencode plugin add opencode-prompt-fixer@0.1.0`; after that
-  mark this section as published and remove the "pending" notes from README.
+  registry (`npm view opencode-prompt-fixer version` → 404; the name `opencode-prompt-fixer` is free). The **0.1.1**
+  tarball is ready (see `npm pack --dry-run` after the version bump). **Owner action:** in
+  `E:\!CODE_CLUB\2026\060_opencode-prompt-fixer` run `npm publish --access public` and confirm the one-time password
+  in the browser, then check `npm view opencode-prompt-fixer version` → `0.1.1` and
+  `opencode plugin add opencode-prompt-fixer@0.1.1`; after that mark this section as published and remove the
+  "pending" notes from README.
 - Install with an `opencode` CLI 2.6.6+:
-  `opencode plugin add github:sunpole/opencode-prompt-fixer` (GitHub; pin `#v0.1.0`) — **verified** in an isolated
-  profile with the Desktop-bundled CLI 2.6.7 (see below); `opencode plugin add opencode-prompt-fixer@0.1.0` (npm)
+  `opencode plugin add github:sunpole/opencode-prompt-fixer` (GitHub; pin `#v0.1.1`) — **verified** in an isolated
+  profile with the Desktop-bundled CLI 2.6.7 (see below; the run used commit `bea2e8e`, version 0.1.0); `opencode plugin add opencode-prompt-fixer@0.1.1` (npm)
   becomes available after the owner's publish.
 - Isolated-profile run (2026-12-22, `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-iso-gh`, temp `USERPROFILE`/`XDG_*`/
   `APPDATA`/`LOCALAPPDATA`, `opencode service set port 28995`, bundled CLI 2.6.7):
@@ -33,6 +33,7 @@
 - Plugin id in OpenCode: `u-prompt-fixer`; GUI plugin id: `prompt-fixer` (contract `1.22`, capability `server-rpc`);
   RPC id: `u-prompt-fixer` (`RPC_VERSION = 1`: `status`, `analyze`, `resolve`).
 - Verification record: [docs/VERIFICATION.md](docs/VERIFICATION.md).
+- Automated tests for 0.1.1: `npm test` 30/30 PASS (21 engine + 9 GUI mock-host; the new test checks the truncated list counter `Найдено ошибок: N из M` and `… и ещё K`).
 - Runtime dependencies: `@opencode/plugin` (provided by the OpenCode server runtime), `nspell@^2.1.5`,
   `dictionary-ru@^3.0.0` (both installed with the package; the local install scripts copy them explicitly).
 - Data: `data/ru-freq.txt` (top 30 000 Russian word forms) and `data/en-common.txt` (top 5 000 English) from
@@ -81,8 +82,8 @@ Release tags must be `v<version>` and match `package.json` (`version`).
       «Пропустить», «В словарь», «Исправить всё», «Вернуть как было», and the «Спрашивать / Авто» switch.
 - [ ] `scripts/install.sh` on macOS/Linux (only `install.ps1` was exercised on Windows in an isolated `XDG_CONFIG_HOME`).
 - [ ] Compatibility with the then-current OpenCode Desktop / server release on each release (verified against
-      OpenCode 2.6.6 server + Desktop and CLI 2.6.6/2.6.7 for 0.1.0).
+      OpenCode 2.6.6 server + Desktop and CLI 2.6.6/2.6.7 for 0.1.0/0.1.1).
 - [ ] Rule coverage beyond v0.1: gender/case agreement, «тся/ться», participles and complex clauses are intentionally
       not checked; see README limits.
-- [ ] Optional: measure Prompt Fixer with AB Lab in a separate experiment (`testedPlugins: ["opencode-prompt-fixer@0.1.0"]`
+- [ ] Optional: measure Prompt Fixer with AB Lab in a separate experiment (`testedPlugins: ["opencode-prompt-fixer@0.1.1"]`
       in `.opencode/ab-lab.jsonc`, not installed globally) to see whether prompt cleanup changes token use or quality.

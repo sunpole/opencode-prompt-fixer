@@ -34,6 +34,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const state = {
     issues: [],
     counts: {},
+    total: 0,
     analyzedText: "",
     loading: false,
     error: "",
@@ -240,6 +241,7 @@ module.exports = plugin.defineWindow((ctx) => {
     if (!s.enabled) {
       state.issues = [];
       state.counts = {};
+      state.total = 0;
       state.analyzedText = text;
       state.loading = false;
       state.error = "";
@@ -249,6 +251,7 @@ module.exports = plugin.defineWindow((ctx) => {
     if (!text.trim()) {
       state.issues = [];
       state.counts = {};
+      state.total = 0;
       state.analyzedText = text;
       state.loading = false;
       state.error = "";
@@ -274,6 +277,8 @@ module.exports = plugin.defineWindow((ctx) => {
       }
       state.issues = Array.isArray(res.issues) ? res.issues : [];
       state.counts = res.counts && typeof res.counts === "object" ? res.counts : {};
+      const reportedTotal = Number(res.total);
+      state.total = Number.isFinite(reportedTotal) ? Math.max(state.issues.length, Math.floor(reportedTotal)) : state.issues.length;
       state.analyzedText = text;
       state.loading = false;
       state.error = "";
@@ -329,6 +334,7 @@ module.exports = plugin.defineWindow((ctx) => {
     state.analyzedText = nextText;
     state.issues = [];
     state.counts = {};
+    state.total = 0;
     state.loading = true;
     state.error = "";
     state.selected = 0;
@@ -469,6 +475,7 @@ module.exports = plugin.defineWindow((ctx) => {
         state.analyzedText = res.text;
         state.issues = [];
         state.counts = {};
+        state.total = 0;
         state.loading = true;
         state.open = true;
         state.afterUndoSelect = ambiguous.length > 0;
@@ -506,6 +513,7 @@ module.exports = plugin.defineWindow((ctx) => {
     state.analyzedText = u.before;
     state.issues = [];
     state.counts = {};
+    state.total = 0;
     state.loading = true;
     state.error = "";
     state.selected = 0;
@@ -551,6 +559,7 @@ module.exports = plugin.defineWindow((ctx) => {
     if (s.enabled) {
       state.issues = [];
       state.counts = {};
+      state.total = 0;
       state.open = false;
       state.loading = false;
       state.error = "";
@@ -614,7 +623,13 @@ module.exports = plugin.defineWindow((ctx) => {
   function summaryText() {
     if (state.error) return I18n.T("status.error", { message: state.error });
     const n = state.issues.length;
-    if (n > 0) return I18n.T("status.found", { n });
+    if (n > 0) {
+      // Показываем и общее число находок, если список обрезан лимитом maxIssues (честность счётчика).
+      if (Number.isFinite(Number(state.total)) && Number(state.total) > n) {
+        return I18n.T("status.foundTotal", { n, total: state.total });
+      }
+      return I18n.T("status.found", { n });
+    }
     if (state.loading) return I18n.T("status.checking");
     return I18n.T("status.clean");
   }
@@ -801,6 +816,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function renderList(view, sel) {
     const n = state.issues.length;
+    const total = Math.max(n, Number.isFinite(Number(state.total)) ? Number(state.total) : n);
     const rows = [];
     const limit = Math.min(n, MAX_ROWS);
     for (let i = 0; i < limit; i++) {
@@ -837,8 +853,9 @@ module.exports = plugin.defineWindow((ctx) => {
         ),
       );
     }
-    if (n > limit) {
-      rows.push(ui.text(I18n.T("action.more", { n: n - limit }), { key: "pf:more", size: 11, color: "text-faint", wrap: true }));
+    const hidden = total - limit;
+    if (hidden > 0) {
+      rows.push(ui.text(I18n.T("action.more", { n: hidden }), { key: "pf:more", size: 11, color: "text-faint", wrap: true }));
     }
     return ui.col({ key: "pf:list", w: "full", gap: 2, maxH: 170, scrollY: true }, rows);
   }
@@ -1000,6 +1017,7 @@ module.exports = plugin.defineWindow((ctx) => {
       resolveSeq++;
       state.issues = [];
       state.counts = {};
+      state.total = 0;
       state.analyzedText = "";
       state.loading = false;
       state.error = "";

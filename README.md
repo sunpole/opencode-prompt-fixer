@@ -3,9 +3,9 @@
 **OpenCode V2 plugin (server + OpenCode Desktop GUI) that finds and fixes typos, wrong keyboard layout, spacing and
 punctuation in the prompt before it is sent — with a review panel right above the composer.**
 
-Статус: **0.1.0, публичный релиз** — GitHub: <https://github.com/sunpole/opencode-prompt-fixer> (тег и релиз
-`v0.1.0`); npm-пакет `opencode-prompt-fixer@0.1.0` подготовлен, но публикация в npm требует подтверждения 2FA
-владельцем (`npm publish --access public`, см. `PUBLISHING.md`). Проверено: 29/29 автотестов, живой RPC на
+Статус: **0.1.1, публичный релиз** — GitHub: <https://github.com/sunpole/opencode-prompt-fixer> (теги и релизы
+`v0.1.0`, `v0.1.1`); npm-пакет `opencode-prompt-fixer@0.1.1` подготовлен, но публикация в npm требует подтверждения 2FA
+владельцем (`npm publish --access public`, см. `PUBLISHING.md`). Проверено: 30/30 автотестов, живой RPC на
 OpenCode 2.6.6, живое автоисправление промпта в `opencode run`, установка из GitHub в изолированном профиле
 OpenCode 2.6.7 (`u-prompt-fixer` в `plugin list`, hook исправил промпт). GUI-часть проверена mock-хостом OpenCode
 Desktop (contract 1.22); визуальное подтверждение в окне Desktop — за пользователем (нужно нажать «Разрешить» на
@@ -72,7 +72,7 @@ Desktop (`settings`: `enabled`, `mode`, `maxIssues`, `aiResolve`, `customWords`)
 ```jsonc
 {
   "plugins": [
-    { "package": "opencode-prompt-fixer@0.1.0", "options": { "autoFixOnSend": true, "fixAmbiguous": false } }
+    { "package": "opencode-prompt-fixer@0.1.1", "options": { "autoFixOnSend": true, "fixAmbiguous": false } }
   ]
 }
 ```
@@ -90,11 +90,11 @@ Desktop (`settings`: `enabled`, `mode`, `maxIssues`, `aiResolve`, `customWords`)
 Node.js 20+ — только для тестов. Для `opencode plugin add` нужен CLI 2.6.6+ (на Windows он входит в OpenCode
 Desktop: `%LOCALAPPDATA%\Programs\ai.opencode.desktop\opencode-cli.exe`).
 
-1. **npm:** `opencode plugin add opencode-prompt-fixer@0.1.0` — после подтверждения 2FA владельцем при
+1. **npm:** `opencode plugin add opencode-prompt-fixer@0.1.1` — после подтверждения 2FA владельцем при
    `npm publish --access public` в папке репозитория (сейчас пакет в npm ещё не опубликован; до этого используйте
    способ 2 или 3).
 2. **GitHub:** `opencode plugin add github:sunpole/opencode-prompt-fixer` (закрепить релиз:
-   `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.1.0`). Проверено в изолированном профиле
+   `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.1.1`). Проверено в изолированном профиле
    OpenCode 2.6.7: `plugin list` → `u-prompt-fixer`, hook исправляет промпт.
 3. **Локально из репозитория:** `git clone https://github.com/sunpole/opencode-prompt-fixer.git`, затем
    `npm install` и один из вариантов:
@@ -138,10 +138,10 @@ comma_before_but | intro_word | repeated_word`.
 
 ### Проверки
 
-- `npm test` — **29/29 PASS**: 21 тест `test/core.test.mjs` (реальный словарь: опечатки, раскладка, слитно/раздельно,
-  повторы, пробелы, запятые, вводные, защищённые области, лимиты, применение правок) и 8 тестов `test/gui.test.mjs`
+- `npm test` — **30/30 PASS**: 21 тест `test/core.test.mjs` (реальный словарь: опечатки, раскладка, слитно/раздельно,
+  повторы, пробелы, запятые, вводные, защищённые области, лимиты, применение правок) и 9 тестов `test/gui.test.mjs`
   (mock-хост GUI: слот `composer.before`, проверка, разбор по одной, «Исправить всё», «Спрашивать»/«Авто» с
-  `resolve`, отмена, устаревшая правка, toggle, локали, манифест, RPC-контракт, статический запрет сети/процессов/eval).
+  `resolve`, отмена, устаревшая правка, счётчик `N из M` при обрезанном списке, toggle, локали, манифест, RPC-контракт, статический запрет сети/процессов/eval).
 - Живой сервер OpenCode 2.6.6: плагин `u-prompt-fixer` загружен (`opencode plugin list`), RPC `status`/`analyze`/
   `resolve` отвечают 200; `resolve` через модель `opencode-go/deepseek-v4.1-flash` выбрал «сделать» для «зделать»
   по контексту за 2,1 с.
@@ -183,14 +183,14 @@ composer before it is sent.
   punctuation is always marked ambiguous; unknown proper names may get a false suggestion — add them via the
   “To dictionary” button or `<project>/.opencode/prompt-fixer-words.txt`; max 20 000 chars / 60 issues per pass;
   first analysis waits ~3 s for the dictionary (~270 MB RSS), then it is cached.
-- **Install:** `opencode plugin add github:sunpole/opencode-prompt-fixer` (GitHub; pin `#v0.1.0`; verified in an
-  isolated OpenCode 2.6.7 profile), or `opencode plugin add opencode-prompt-fixer@0.1.0` from npm once the owner
+- **Install:** `opencode plugin add github:sunpole/opencode-prompt-fixer` (GitHub; pin `#v0.1.1`; verified in an
+  isolated OpenCode 2.6.7 profile), or `opencode plugin add opencode-prompt-fixer@0.1.1` from npm once the owner
   confirms `npm publish --access public` with 2FA (`EOTP` on 2026-12-22; package name is still free), or clone +
   `npm install` + `scripts/install.ps1` / `scripts/install.sh` (copies `src`, `gui`, `data` and the three runtime
   packages), or a local path in `plugins`. Approve the GUI part in Desktop when asked (capability `server-rpc`).
 - **Links:** repository <https://github.com/sunpole/opencode-prompt-fixer>, release
-  [`v0.1.0`](https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.1.0), npm package name
+  [`v0.1.1`](https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.1.1) (first release `v0.1.0`), npm package name
   `opencode-prompt-fixer` (publication pending owner 2FA), publication checklist `PUBLISHING.md`, checks
   `docs/VERIFICATION.md`.
-- **Tests:** `npm test` — 29/29 pass (21 engine + 8 GUI mock-host/manifest/static checks).
+- **Tests:** `npm test` — 30/30 pass (21 engine + 9 GUI mock-host/manifest/static checks).
 - **License:** MIT code; frequency lists are CC BY-SA 4.0 (FrequencyWords); dictionary data BSD-3-Clause.

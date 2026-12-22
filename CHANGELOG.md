@@ -2,6 +2,11 @@
 
 All notable changes to `opencode-prompt-fixer` are recorded here.
 
+## 0.1.1 — 2026-12-22
+
+- Fixed the honesty of the found-error counter (uDesign `AUDIT-0009` / `CASE-0013`, uSecurity `AUDIT-0012`): when the list is truncated by `maxIssues` (default 40), the composer panel now shows `Найдено ошибок: N из M` (`Found: N of M`) and the list footer says how many findings are hidden (`… и ещё K`). Previously it said `Найдено ошибок: 40` even if the text had more errors. Regression test `GUI: обрезанный список показывает общее число находок (n из total)`; tests 30/30.
+- No API, data or dependency changes vs 0.1.0.
+
 ## 0.1.0 — 2026-12-22
 
 First version.

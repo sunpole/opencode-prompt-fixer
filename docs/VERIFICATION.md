@@ -1,8 +1,9 @@
-# Verification record — Prompt Fixer 0.1.0
+# Verification record — Prompt Fixer 0.1.1
 
 Date: 2026-12-22. Environment: Windows 11, Node.js v26.14.0, npm 11.21.3, OpenCode 2.6.6 (server and Desktop-bundled
-CLI) / CLI 2.6.7, OpenCode Desktop 2.6.6, model `opencode-go/deepseek-v4.1-flash`. Plugin version `0.1.0`
-(commit of the `v0.1.0` tag in this repository).
+CLI) / CLI 2.6.7, OpenCode Desktop 2.6.6, model `opencode-go/deepseek-v4.1-flash`. Plugin version `0.1.1`
+(commit of the `v0.1.1` tag; `v0.1.0` is the first public release; live RPC/hook checks below were made on 0.1.0 and
+re-checked on 0.1.1 where noted).
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked.
 
@@ -10,8 +11,8 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 
 | Check | Status | Evidence |
 |---|---|---|
-| `npm test` | PASS | 29/29: 21 engine tests (`test/core.test.mjs`, real `dictionary-ru` dictionary, 30 000 RU / 5 000 EN frequency forms), 8 GUI/mock-host/manifest/static-guard tests (`test/gui.test.mjs`) |
-| `npm run version:check` | PASS | `package.json` 0.1.0 = `src/core.mjs` `VERSION` = `gui/plugin.toml` = `CHANGELOG.md`; `VERSION.txt` is optional (local only) |
+| `npm test` | PASS | 30/30 (0.1.1): 21 engine tests (`test/core.test.mjs`, real `dictionary-ru` dictionary, 30 000 RU / 5 000 EN frequency forms), 9 GUI/mock-host/manifest/static-guard tests (`test/gui.test.mjs`; the 9th covers the truncated-list counter) |
+| `npm run version:check` | PASS | `package.json` 0.1.1 = `src/core.mjs` `VERSION` = `gui/plugin.toml` = `CHANGELOG.md`; `VERSION.txt` is optional (local only) |
 | `npm pack --dry-run` | PASS | package contents: `src/`, `gui/`, `data/` (dictionary frequencies + `data/README.md`), `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `CREDITS.md`, `LICENSE`, `package.json`, `scripts/{install.ps1,install.sh,sync-version.mjs}` |
 | Static guard | PASS | no `fetch(`, `XMLHttpRequest`, `WebSocket`, `child_process`, `eval(`, `new Function(`, `http(s)://` in `src/*` and `gui/init.js` |
 | GUI key coverage | PASS | every literal and dynamic `I18n.T` key used in `gui/init.js` exists in both `gui/locales/ru.json` and `en.json`; key sets are equal |
@@ -61,6 +62,8 @@ The mock host reproduces OpenCode Desktop contract `1.22` (`ctx.AddSlot`, `Compo
 - Auto mode: segmented control switches `ask → auto` and stores it in `settings`; «Исправить всё» on
   `превет я думаю что зделать это` calls `resolve` with the composer model (`{ providerID: "prov", id: "mod" }` in
   the test), applies the model choice (`сделать`) plus comma and space fixes → `привет я думаю, что сделать это`;
+- truncated list honesty (0.1.1 fix for uDesign `AUDIT-0009` / `CASE-0013`): with `maxIssues: 5` and 8 typos the header
+  shows `Найдено ошибок: 5 из 8`, the list says `Пункт 1 из 5` and ends with `… и ещё 3`;
 - stale edit guard: if the composer text changed after analysis, pressing «Применить» leaves the new text untouched
   and re-checks;
 - `toggle` command disables the slot and clears it, second call restores checking;
@@ -74,7 +77,7 @@ The mock host reproduces OpenCode Desktop contract `1.22` (`ctx.AddSlot`, `Compo
 |---|---|---|
 | `scripts/install.ps1` in isolated `XDG_CONFIG_HOME` | PASS | Copies `src`, `gui`, `data`, `README.md`, `CHANGELOG.md`, `LICENSE`, `CREDITS.md`, `package.json` and `node_modules/{nspell,dictionary-ru,is-buffer}` to `<XDG_CONFIG_HOME>/opencode/plugins/opencode-prompt-fixer` (the same as `%USERPROFILE%\.config\opencode\plugins\opencode-prompt-fixer` on Windows); loading `dictionary.mjs` from the installed copy gives `{ ruWords: 30000, enWords: 5000, dictionary: "dictionary-ru@3" }` |
 | `opencode plugin add github:sunpole/opencode-prompt-fixer` | PASS | Isolated profile `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-iso-gh` (Desktop-bundled CLI 2.6.7, port 28995): `plugin add` installed `github:sunpole/opencode-prompt-fixer`; `plugin list` → `u-prompt-fixer bea2e8e github:sunpole/opencode-prompt-fixer` (after the service started; an immediate call returned "No plugins found" before locations loaded — see `PUBLISHING.md`); `plugin check` → current; `opencode run` in that profile delivered the corrected prompt "привет, как дела? …" to the model; `nspell`, `dictionary-ru`, `is-buffer` were installed by the package manager from package dependencies |
-| `opencode plugin add opencode-prompt-fixer@0.1.0` (npm) | UNKNOWN (pending owner) | `npm publish --access public` on 2026-12-22 stopped with `EOTP` (one-time password required in browser); `npm view opencode-prompt-fixer version` → 404, so nothing was published. Tarball ready (`npm pack --dry-run`: 22 files, 262.8 kB); owner runs `npm publish --access public` and repeats this check |
+| `opencode plugin add opencode-prompt-fixer@0.1.1` (npm) | UNKNOWN (pending owner) | `npm publish --access public` on 2026-12-22 stopped with `EOTP` (one-time password required in browser); `npm view opencode-prompt-fixer version` → 404, so nothing was published. Tarball 0.1.1 is ready (`npm pack --dry-run`); owner runs `npm publish --access public` and repeats this check |
 | `scripts/install.sh` | UNKNOWN | Not run on Linux/macOS in this environment; script mirrors the PowerShell logic |
 
 ## Known limitations (WARN)
