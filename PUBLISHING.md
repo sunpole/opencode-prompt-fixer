@@ -17,8 +17,10 @@
   Verified in an isolated OpenCode profile with the Desktop-bundled CLI 2.6.7: `opencode plugin add
   opencode-prompt-fixer@0.1.1` → `opencode plugin list` → `u-prompt-fixer  0.1.1  opencode-prompt-fixer@0.1.1`,
   `opencode plugin check` → `u-prompt-fixer 0.1.1 (current)`.
-- npm package `opencode-prompt-fixer@0.2.0`: **prepared, not published yet** — tarball `npm pack --dry-run`: 22 files,
-  281 178 B packed / 866 994 B unpacked, shasum `008f36c74b44efc53cb49ef0a77ea67beadf2e0f`. **Owner action:**
+- npm package `opencode-prompt-fixer@0.2.0`: **prepared, not published yet** — `npm publish --access public` from
+  the agent shell stops with `EOTP` (one-time password in the browser), registry still shows `0.1.1` as `latest`
+  (`versions: 0.0.0-stage, 0.1.1`). Tarball `npm pack --dry-run`: 22 files, 281 278 B packed / 867 973 B unpacked,
+  shasum `464b637dde2b6c006de491d8d7541d5729273e56`. **Owner action:**
   `cd E:\!CODE_CLUB\2026\060_opencode-prompt-fixer; npm publish --access public` and confirm the one-time password in
   the browser, then `npm view opencode-prompt-fixer version` → `0.2.0`, `opencode plugin add
   opencode-prompt-fixer@0.2.0`; update this section and README afterwards. (The previous `npm publish` attempts

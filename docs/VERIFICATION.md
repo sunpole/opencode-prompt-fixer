@@ -12,7 +12,7 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 |---|---|---|
 | `npm test` | PASS | **40/40**: 25 engine tests (`test/core.test.mjs`) + 15 GUI/mock-host/manifest/RPC/static-guard tests (`test/gui.test.mjs`) |
 | `npm run version:check` | PASS | `package.json` 0.2.0 = `src/core.mjs` `VERSION` = `gui/plugin.toml` = `CHANGELOG.md` |
-| `npm pack --dry-run` | PASS | 22 files, 281 178 B packed / 866 994 B unpacked, shasum `008f36c74b44efc53cb49ef0a77ea67beadf2e0f` |
+| `npm pack --dry-run` | PASS | 22 files, 281 278 B packed / 867 973 B unpacked, shasum `464b637dde2b6c006de491d8d7541d5729273e56` |
 | Static guard | PASS | no `fetch(`, `XMLHttpRequest`, `WebSocket`, `child_process`, `eval(`, `new Function(`, `http(s)://` in `src/*` and `gui/init.js` |
 | Locales | PASS | all 100 literal `I18n.T` keys and dynamic `kind.*`/`rule.*`/`hint.*` keys exist in both `ru.json` and `en.json`; key sets equal (129 each) |
 | `node --check` | PASS | `src/index.ts`, `gui/init.js`, `src/core.mjs` parse without syntax errors |
@@ -55,7 +55,7 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 | Check | Status | Evidence |
 |---|---|---|
 | npm `opencode-prompt-fixer@0.1.1` | PASS | owner published 2026-12-22 15:21Z; isolated profile `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-iso-npm` (CLI 2.6.7, port 28996): `opencode plugin add opencode-prompt-fixer@0.1.1` → installed; `plugin list` → `u-prompt-fixer  0.1.1  opencode-prompt-fixer@0.1.1`; `plugin check` → `u-prompt-fixer 0.1.1 (current)`; isolated service stopped |
-| npm `opencode-prompt-fixer@0.2.0` | UNKNOWN (pending owner) | Not published at the time of writing — `npm publish --access public` needs the owner's browser OTP (`EOTP` in the agent shell); tarball ready (see pack line above). Owner runs the publish and checks `opencode plugin add opencode-prompt-fixer@0.2.0` |
+| npm `opencode-prompt-fixer@0.2.0` | UNKNOWN (pending owner) | Not published at the time of writing (`npm view opencode-prompt-fixer version` → `0.1.1`, `versions: 0.0.0-stage, 0.1.1`) — `npm publish --access public` needs the owner's browser OTP (`EOTP` in the agent shell); tarball ready (see pack line above). Owner runs the publish and checks `opencode plugin add opencode-prompt-fixer@0.2.0` |
 | GitHub install (0.1.x) | PASS | isolated profile CLI 2.6.7 `pf-iso-gh`, port 28995: `opencode plugin add github:sunpole/opencode-prompt-fixer`; `plugin list` → `u-prompt-fixer bea2e8e github:sunpole/opencode-prompt-fixer`; `opencode run` delivered the corrected prompt; dependencies `nspell`, `dictionary-ru`, `is-buffer` installed by the package manager |
 | `scripts/install.ps1` | PASS | isolated `XDG_CONFIG_HOME`: copies `src`, `gui`, `data` and runtime dependencies; dictionary loads from the installed copy |
 | `scripts/install.sh` | UNKNOWN | Not run on macOS/Linux in this environment |
