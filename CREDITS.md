@@ -2,7 +2,7 @@
 
 ## Author and maintainer
 
-- **Anton Mahomedov (sunpole)** — [github.com/sunpole](https://github.com/sunpole) · Telegram [@uNewsLog](https://t.me/uNewsLog)
+- **Anton Mahomedov (sunpole)** — [github.com/sunpole](https://github.com/sunpole) · Telegram [@SunPole](https://t.me/SunPole)
 
 - **OpenCode** — the plugin host ([opencode.ai](https://opencode.ai), [anomalyco/opencode](https://github.com/anomalyco/opencode)); this plugin uses `@opencode/plugin` (server part) and the OpenCode Desktop GUI plugin contract 1.22.
 - **[dictionary-ru](https://github.com/wooorm/dictionaries)** by Titus Wormer (MIT wrapper; Russian dictionary data BSD-3-Clause, originally from LibreOffice dictionaries) — Russian spelling dictionary.
