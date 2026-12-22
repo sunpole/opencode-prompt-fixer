@@ -1,5 +1,9 @@
 # Credits
 
+## Author and maintainer
+
+- **Anton Mahomedov (sunpole)** — [github.com/sunpole](https://github.com/sunpole) · Telegram [@uNewsLog](https://t.me/uNewsLog)
+
 - **OpenCode** — the plugin host ([opencode.ai](https://opencode.ai), [anomalyco/opencode](https://github.com/anomalyco/opencode)); this plugin uses `@opencode/plugin` (server part) and the OpenCode Desktop GUI plugin contract 1.22.
 - **[dictionary-ru](https://github.com/wooorm/dictionaries)** by Titus Wormer (MIT wrapper; Russian dictionary data BSD-3-Clause, originally from LibreOffice dictionaries) — Russian spelling dictionary.
 - **[nspell](https://github.com/wooorm/nspell)** by Titus Wormer (MIT) — Hunspell-compatible checks and suggestions in plain JavaScript.
