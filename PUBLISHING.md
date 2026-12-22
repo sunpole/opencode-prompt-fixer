@@ -2,12 +2,31 @@
 
 ## Current state (2026-12-22)
 
-- Public GitHub repository: <https://github.com/sunpole/opencode-prompt-fixer> (`main`, MIT License).
-- Releases/tags: `v0.1.0` (first release).
-- npm package: [`opencode-prompt-fixer@0.1.0`](https://www.npmjs.com/package/opencode-prompt-fixer) (public, `latest`).
+- Public GitHub repository: <https://github.com/sunpole/opencode-prompt-fixer> (`main`, single public root commit
+  `bea2e8e`, MIT License; description, 12 topics, issues, private vulnerability reporting enabled, wiki/projects off;
+  internal notes `AGENTS.md`, `TZ.md`, `CONTINUE_HERE.md`, `VERSION.txt` are kept only locally and are not in the
+  public history).
+- Releases/tags: `v0.1.0` (annotated tag + GitHub Release, 2026-12-22).
+- npm package: **not published yet** — `npm publish --access public` on 2026-12-22 from the agent shell stopped with
+  `EOTP` ("This operation requires a one-time password", browser authentication), so nothing was created in the
+  registry (`npm view opencode-prompt-fixer version` → 404; the name `opencode-prompt-fixer` is free). The tarball is
+  ready (`npm pack --dry-run`: 22 files, 262.8 kB packed / 791.4 kB unpacked, shasum
+  `c9a40ec179f1298a903129765af474c642b1e0b3`). **Owner action:** in `E:\!CODE_CLUB\2026\060_opencode-prompt-fixer`
+  run `npm publish --access public` and confirm the one-time password in the browser, then check
+  `npm view opencode-prompt-fixer version` → `0.1.0` and `opencode plugin add opencode-prompt-fixer@0.1.0`; after that
+  mark this section as published and remove the "pending" notes from README.
 - Install with an `opencode` CLI 2.6.6+:
-  `opencode plugin add opencode-prompt-fixer@0.1.0` (npm) or `opencode plugin add github:sunpole/opencode-prompt-fixer`
-  (GitHub; pin `#v0.1.0`).
+  `opencode plugin add github:sunpole/opencode-prompt-fixer` (GitHub; pin `#v0.1.0`) — **verified** in an isolated
+  profile with the Desktop-bundled CLI 2.6.7 (see below); `opencode plugin add opencode-prompt-fixer@0.1.0` (npm)
+  becomes available after the owner's publish.
+- Isolated-profile run (2026-12-22, `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-iso-gh`, temp `USERPROFILE`/`XDG_*`/
+  `APPDATA`/`LOCALAPPDATA`, `opencode service set port 28995`, bundled CLI 2.6.7):
+  `opencode plugin add github:sunpole/opencode-prompt-fixer` → "installed and added to …\config\opencode\opencode.json";
+  after the service started, `opencode plugin list` → `u-prompt-fixer  bea2e8e  github:sunpole/opencode-prompt-fixer`
+  and `opencode plugin check` → `u-prompt-fixer bea2e8e (current)`; `opencode run "превет ,как дела? Повтори моё
+  сообщение дословно."` in that profile → the model received the already corrected text
+  "привет, как дела? Повтори моё сообщение дословно." (prompt hook active, dictionary and `nspell`/`dictionary-ru`
+  installed by the package manager from the package dependencies); the isolated service was stopped afterwards.
 - Local install scripts: `scripts/install.ps1` (Windows) and `scripts/install.sh` (macOS/Linux) copy the package and
   its runtime dependencies (`nspell`, `dictionary-ru`, `is-buffer`) to `~/.config/opencode/plugins/opencode-prompt-fixer`
   (`%USERPROFILE%\.config\opencode\plugins\opencode-prompt-fixer` on Windows). `-Uninstall` / `--uninstall` removes it.

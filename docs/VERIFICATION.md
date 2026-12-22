@@ -73,8 +73,8 @@ The mock host reproduces OpenCode Desktop contract `1.22` (`ctx.AddSlot`, `Compo
 | Check | Status | Evidence |
 |---|---|---|
 | `scripts/install.ps1` in isolated `XDG_CONFIG_HOME` | PASS | Copies `src`, `gui`, `data`, `README.md`, `CHANGELOG.md`, `LICENSE`, `CREDITS.md`, `package.json` and `node_modules/{nspell,dictionary-ru,is-buffer}` to `<XDG_CONFIG_HOME>/opencode/plugins/opencode-prompt-fixer` (the same as `%USERPROFILE%\.config\opencode\plugins\opencode-prompt-fixer` on Windows); loading `dictionary.mjs` from the installed copy gives `{ ruWords: 30000, enWords: 5000, dictionary: "dictionary-ru@3" }` |
-| `opencode plugin add opencode-prompt-fixer@0.1.0` (npm) | PASS | See `PUBLISHING.md` → "Current state" for the isolated-profile run log |
-| `opencode plugin add github:sunpole/opencode-prompt-fixer` | PASS | See `PUBLISHING.md` → "Current state" (isolated profile; plugin loads as `u-prompt-fixer`) |
+| `opencode plugin add github:sunpole/opencode-prompt-fixer` | PASS | Isolated profile `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-iso-gh` (Desktop-bundled CLI 2.6.7, port 28995): `plugin add` installed `github:sunpole/opencode-prompt-fixer`; `plugin list` → `u-prompt-fixer bea2e8e github:sunpole/opencode-prompt-fixer` (after the service started; an immediate call returned "No plugins found" before locations loaded — see `PUBLISHING.md`); `plugin check` → current; `opencode run` in that profile delivered the corrected prompt "привет, как дела? …" to the model; `nspell`, `dictionary-ru`, `is-buffer` were installed by the package manager from package dependencies |
+| `opencode plugin add opencode-prompt-fixer@0.1.0` (npm) | UNKNOWN (pending owner) | `npm publish --access public` on 2026-12-22 stopped with `EOTP` (one-time password required in browser); `npm view opencode-prompt-fixer version` → 404, so nothing was published. Tarball ready (`npm pack --dry-run`: 22 files, 262.8 kB); owner runs `npm publish --access public` and repeats this check |
 | `scripts/install.sh` | UNKNOWN | Not run on Linux/macOS in this environment; script mirrors the PowerShell logic |
 
 ## Known limitations (WARN)
