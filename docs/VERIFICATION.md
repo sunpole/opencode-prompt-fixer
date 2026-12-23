@@ -1,8 +1,8 @@
 # Verification record — Prompt Fixer (0.1.0 → 0.4.0)
 
-Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode 2.6.6. Plugin version **0.4.0** (not yet
-published to npm/GitHub; prepared locally on branch `feat/0.4.0-smart-send`). Previous published version: 0.3.0
-(`v0.3.0` tag). Earlier 0.1.x–0.3.0 checks are kept below for history.
+Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode 2.6.6, OpenCode Desktop 2.6.6. Plugin version
+**0.4.0** — published to npm (`opencode-prompt-fixer@0.4.0`, `latest` = 0.4.0) and GitHub (`main` `8c92d90`, tag/release
+`v0.4.0`); earlier published version: 0.3.0 (`v0.3.0`). Earlier 0.1.x–0.3.0 checks are kept below for history.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
 
@@ -11,7 +11,7 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 | Check | Status | Evidence |
 |---|---|---|
 | `npm test` | PASS | **52/52**: 32 engine tests (`test/core.test.mjs`) + 20 GUI/mock-host/manifest/RPC v3/static-guard tests (`test/gui.test.mjs`); `version:check` OK 0.4.0 |
-| `npm pack --dry-run` | PASS | 30 files, 3,439,637 B packed / 13,353,449 B unpacked; includes `data/ru-dict/{ru_RU.aff,ru_RU.dic,LICENSE,README.md}` (not yet published) |
+| `npm pack --dry-run` | PASS | 30 files, 3,439,637 B packed / 13,353,449 B unpacked before publish; includes `data/ru-dict/{ru_RU.aff,ru_RU.dic,LICENSE,README.md}`. Actual published tarball: 3.5 MB packed / 13,934,565 B unpacked, shasum `b1aff68d0c65b3813ce44d0f0532b835f7b8e521` |
 | `node --check` | PASS | `src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`, `gui/init.js` parse |
 | Locales / static guard | PASS | `ru.json` and `en.json` both have 195 keys with equal sets; all literal/dynamic keys exist; no network/process/eval/`http(s)://` patterns in plugin code; fixed corrupted EN strings from 0.3.0 |
 | Live OpenCode 2.6.6 server (isolated `XDG_CONFIG_HOME`, local plugin path, port 28940) | PASS | `status` → `version 0.4.0, rpcVersion 3, dictionaryLoaded true, dictionary.dictionary "ru-spelling-dictionary@1.0.9", ruWords 575484, freqWords 30152, modules [{id:"ru-spelling-dictionary@1.0.9", kind:"hunspell", words:575484, source:"bundled", license:"MPL-2.0 / CC-BY-SA-3.0", removable:false}], autoFixOnSend true, fixAmbiguous true, allowSendWithErrors false, hasProject true` |
@@ -24,7 +24,10 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 | Live hook: allow send with errors | PASS | with `fixAmbiguous:false, allowSendWithErrors:true`, the same prompt → exit 0, model answer `ок` (prompt admitted unchanged) |
 | Server test processes | PASS | isolated test server PID stopped; temp dirs left in `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-live-040` (per deletion protocol, not removed) |
 | Visual Desktop window (new AI tab, dictionary tab, send switches) | PASS | 23.12.2026 live OpenCode Desktop 2.6.6 hot-reloaded local 0.4.0 (`prompt-fixer` permission dialog «Включить плагин Prompt Fixer?» with 0.4.0 description; approved). Bar shows `Найдено ошибок: 2`, Ask/Auto, «Исправить всё», «Разобрать», «ИИ», «Панель»; error card shows `превет → привет`, «Применить/Пропустить/В словарь/Свой вариант/Запомнить», list of 2 findings. Panel `Prompt Fixer v0.4.0` tabs Проверка/История/Словарь/ИИ/Настройки: Dictionary lists `hunspell · bundled · 575484` / `ru-spelling-dictionary@1.0.9` + «встроенный», buttons «Добавить файлы…», «Добавить папку…», module field, «Подключить»; AI tab preset «Что не так с промптом?» answered by the model, «Заменить промпт» replaced composer text (883 chars) with notice «Промпт заменён ответом ИИ», «Вернуть как было» restored the draft; Settings shows switches `Автоисправлять при отправке` ON, `Исправлять спорные места при отправке` ON, `Разрешать отправку с неисправленными ошибками` OFF plus hint/server options; test draft cleared and panel closed afterwards; models tab restored. Note: Desktop blocked-send error screen not triggered (would need a draft in a foreign project); hook block itself PASS in CLI test above |
-| npm publish / GitHub release of 0.4.0 | UNKNOWN | Not performed yet at time of this check; published npm latest was still 0.3.0 |
+| npm publish `opencode-prompt-fixer@0.4.0` | PASS | 2026-12-23 10:18Z web-auth/OTP publish (`npm publish --access public`, interactive terminal; old `.npmrc` token was 401 so `npm login --auth-type=web` was done first); registry `latest` = 0.4.0; `npm view` shows 30 files, unpackedSize 13,934,565, shasum `b1aff68d0c65b3813ce44d0f0532b835f7b8e521`, integrity `sha512-RtYUW8WRmyPstLxTTCw4jRhsTT8Q8MrSJqmuk9Rdhtd6lh9m8U6rr9mQSyX1hRZ+Tce8VL3BaLFYNsbSHkWvUQ==`; versions include `0.4.0` |
+| npm install in active profile | PASS | `opencode plugin add opencode-prompt-fixer@0.4.0`; `opencode plugin list` → `u-prompt-fixer 0.4.0 opencode-prompt-fixer@0.4.0`; `opencode plugin check` → `u-prompt-fixer 0.4.0 (current)`; global `opencode.jsonc` entry `"opencode-prompt-fixer@0.4.0"` |
+| npm-cached copy in CLI hook | PASS | temp project `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-npm-040` with `.opencode/prompt-fixer-config.json` `{fixAmbiguous:false,allowSendWithErrors:false}`; `opencode run --standalone "я думаю что он придет..."` → exit 1 `UnexpectedStatus: 500`; log shows entrypoint `.../.cache/opencode/npm/opencode-prompt-fixer@0.4.0/.../src/index.ts` and hook error `Prompt Fixer: 1 issue(s) remain after auto-fix...` |
+| GitHub release `v0.4.0` | PASS | tag `v0.4.0` pushed (`5e6c154c…` annotated); release created: `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.4.0`; `main` at `8c92d90` |
 
 ### 0.4.0 engine and loader notes
 

@@ -2,17 +2,30 @@
 
 ## Current state (2026-12-23)
 
-- **0.4.0 (prepared, not published):** branch `feat/0.4.0-smart-send`; `package.json` = 0.4.0; `npm test` **52/52 PASS**;
-  live OpenCode 2.6.6 server check of 0.4.0 from local path passed (RPC v3 `status`/`analyze`/`settings`/`dictionaries`/
-  `ai`, auto-fix on send, fail-closed block `UnexpectedStatus: 500`, `allowSendWithErrors: true` allowed send). Not yet
-  committed to `main`, tagged, pushed, published to npm or released on GitHub — owner decision. Bundled dictionary
-  `data/ru-dict/` (`ru-spelling-dictionary@1.0.9`, 575,484 entries, MPL-2.0 / CC-BY-SA-3.0, UTF-8) is included in
-  `files: ["data"]`; `npm pack --dry-run` for 0.4.0: 30 files, 3,439,637 B packed / 13,353,449 B unpacked.
+- **0.4.0 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.4.0` — `latest` = 0.4.0 (owners' web-auth/OTP publish at
+  10:18Z; async processing confirmed by `npm view`); 30 files, 3.5 MB packed / 13,934,565 B unpacked, shasum
+  `b1aff68d0c65b3813ce44d0f0532b835f7b8e521`, integrity
+  `sha512-RtYUW8WRmyPstLxTTCw4jRhsTT8Q8MrSJqmuk9Rdhtd6lh9m8U6rr9mQSyX1hRZ+Tce8VL3BaLFYNsbSHkWvUQ==`.
+  GitHub `main` has 0.4.0 commits (`389f4bd` feature, `8c92d90` Desktop verification docs), annotated tag `v0.4.0` pushed,
+  GitHub Release `v0.4.0` created (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.4.0`). Active profile:
+  `opencode plugin add opencode-prompt-fixer@0.4.0` → `plugin list` shows
+  `u-prompt-fixer 0.4.0 opencode-prompt-fixer@0.4.0`, `plugin check` → current; npm-cached copy loaded in
+  `opencode run --standalone` (log entrypoint `.../.cache/opencode/npm/opencode-prompt-fixer@0.4.0/...`) and blocked an
+  ambiguous prompt with `UnexpectedStatus: 500` as configured. Live Desktop 2.6.6 GUI check of 0.4.0 (local path before
+  npm switch) PASS: permission dialog, bar `ИИ`/`Панель` + findings, card/list/undo, panel tabs Словарь/ИИ/Настройки,
+  `hunspell · bundled · 575484` (`ru-spelling-dictionary@1.0.9`), AI preset answer + «Заменить промпт» + «Вернуть как
+  было», send switches `вкл/вкл/выкл`. Global `opencode.jsonc` now uses npm entry `opencode-prompt-fixer@0.4.0`; backup
+  of the pre-0.4.0 config is `F:\SYSTEM_DATA_WIN11\Temp\opencode\opencode.jsonc.bak-20261223-before-040` (restore via
+  Корзина or leave per owner).
 - **0.4.0 features:** modern bundled dictionary + built-in IT/AI lexicon, `fixPromptForSend` two-pass auto-fix with
   `autoFixOnSend: true`, `fixAmbiguous: true` defaults, `allowSendWithErrors: false` (hook throws when remaining errors),
   project config `.opencode/prompt-fixer-config.json`, panel switches for send settings, Dictionary tab with adding
   files/folders/modules/checkers + disable/enable/remove, RPC v3 (`settings`, `dictionaries`, `ai`), AI prompt assistant
   tab/button, checker modules (`check(text)`), KOI8-R/Windows-1251 conversion, fixed corrupted EN locale strings.
+- **0.4.0 open items:** visual check of the blocked-send error screen inside Desktop itself was not triggered (hook block
+  verified in CLI/server); npm login token was re-authenticated via `npm login --auth-type=web` before publishing
+  (old `.npmrc` token returned 401/404); temp test folders under `F:\SYSTEM_DATA_WIN11\Temp\opencode` left per deletion
+  protocol.
 
 ## Previous published state (0.3.0, 2026-12-22)
 
@@ -112,8 +125,9 @@ Release tags must be `v<version>` and match `package.json` (`version`).
       (`ru-spelling-dictionary@1.0.9`) + add-files/folder/module controls; AI preset «Что не так с промптом?» answered,
       «Заменить промпт» replaced the draft and «Вернуть как было» restored it; Settings send switches show ON/ON/OFF.
       Desktop blocked-send error screen itself not triggered (hook block verified in CLI `opencode run --standalone`).
-- [ ] Commit/push `feat/0.4.0-smart-send` → `main`, tag `v0.4.0`, GitHub Release, `npm publish --access public` (2FA),
-      `npm pack --dry-run` size check for 0.4.0; update this section after publication.
+- [x] Commit/push `feat/0.4.0-smart-send` → `main`, tag `v0.4.0`, GitHub Release, `npm publish --access public` (2FA):
+      done 2026-12-23; npm `opencode-prompt-fixer@0.4.0` (`latest` = 0.4.0), shasum `b1aff68d0c65b3813ce44d0f0532b835f7b8e521`;
+      `opencode plugin list` → `u-prompt-fixer 0.4.0 opencode-prompt-fixer@0.4.0`, `plugin check` → current.
 - [ ] Visual confirmation in OpenCode Desktop 2.6.6+ (0.3.0): reload the window; check the custom variant field accepts
       typing (focus kept, Enter applies), «Применить свой» / «Запомнить» work, «Скрыть панель» closes the side panel,
       command `Prompt Fixer: показать / скрыть панель` toggles it, `showBar` toggle hides/returns the composer bar,
