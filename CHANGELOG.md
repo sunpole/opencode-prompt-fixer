@@ -5,6 +5,7 @@ All notable changes to `opencode-prompt-fixer` are recorded here.
 ## 0.6.1 - 2026-12-23
 
 - **Far-typo frequency fallback.** Candidate generation now scans the frequency list for same-length words sharing the first/second letter (distance up to 3.2) when the usual one-edit/nspell suggestions miss a frequent word. `оспики`, `осибки`, `ошпики` now offer `ошибки` (for `осибки` it is the top candidate; `оспики` candidates include `ошибки` at the end of the 8-button list). Test added; `npm test` 53/53 PASS.
+- **Published (2026-12-23):** npm `opencode-prompt-fixer@0.6.1` — `latest` = 0.6.1; 30 files, 3.5 MB packed / 13,969,972 B unpacked, shasum `4b4e16a52c77018a0430e4f0c32a413ebdd01a77`, integrity `sha512-cbWrB5sYa23zamlmbl7Z9c/k+aTFZiOceznQpp+OXJGGuDEWmCYHoTzV1HH9eNTm0mRoQ6cjAmV7aiKzUlPFFg==`; GitHub `main` = `696e733`, tag/release `v0.6.1`; global plugin switched to npm `opencode-prompt-fixer@0.6.1`.
 
 ## 0.6.0 - 2026-12-23
 

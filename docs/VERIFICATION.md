@@ -1,10 +1,20 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.6.0)
+# Verification record — Prompt Fixer (0.1.0 → 0.6.1)
 
 Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode 2.6.6, OpenCode Desktop 2.6.6. Latest plugin
-version **0.6.0** — published to npm (`opencode-prompt-fixer@0.6.0`, `latest` = 0.6.0) and GitHub (`main` `bbfaa5a`,
-tag/release `v0.6.0`). Previous versions: 0.5.0, 0.4.0 (2026-12-23); earlier checks kept below.
+version **0.6.1** — published to npm (`opencode-prompt-fixer@0.6.1`, `latest` = 0.6.1) and GitHub (`main` `696e733`,
+tag/release `v0.6.1`). Previous versions: 0.6.0, 0.5.0, 0.4.0 (2026-12-23).
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.6.1 — frequency fallback for far typos (оспики/осибки → ошибки)
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **53/53** (33 engine + 20 GUI); `version:check` OK 0.6.1 |
+| Far-typo fallback | PASS | `run("оспики")` candidates `[ослики, оспинки, спики, остатки, опиум, опеки, опиши, ошибки]`; `run("осибки")` top candidate `ошибки`; `run("ошпики")` candidates include `ошибки`; frequency scan limited to same length ±1 and first/second letter match, distance ≤ 3.2, candidate must pass `spell.correct`. Protected-regions test still passes (`фнкцыю` now also caught outside code). |
+| npm publish `opencode-prompt-fixer@0.6.1` | PASS | web-auth/OTP publish 2026-12-23 12:17Z; registry `latest` = 0.6.1; 30 files, unpackedSize 13,969,972, shasum `4b4e16a52c77018a0430e4f0c32a413ebdd01a77`, integrity `sha512-cbWrB5sYa23zamlmbl7Z9c/k+aTFZiOceznQpp+OXJGGuDEWmCYHoTzV1HH9eNTm0mRoQ6cjAmV7aiKzUlPFFg==`. |
+| Active profile install | PASS | global `opencode.jsonc` → `"opencode-prompt-fixer@0.6.1"`; `opencode plugin list` → `u-prompt-fixer 0.6.1 opencode-prompt-fixer@0.6.1`; `opencode plugin check` → `u-prompt-fixer 0.6.1 (current)`. |
+| GitHub release `v0.6.1` | PASS | commit `696e733` + docs on `main`, annotated tag `v0.6.1`, release `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.6.1`. |
 
 ## 0.6.0 — strict Russian dictionary, fused phrases/context, optional ru-extended
 

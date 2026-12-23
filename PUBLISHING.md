@@ -2,7 +2,17 @@
 
 ## Current state (2026-12-23)
 
-- **0.6.0 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.6.0` — `latest` = 0.6.0 (web-auth/OTP publish 11:34Z;
+- **0.6.1 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.6.1` — `latest` = 0.6.1 (web-auth/OTP publish 12:17Z;
+  30 files, 3.5 MB packed / 13,969,972 B unpacked, shasum `4b4e16a52c77018a0430e4f0c32a413ebdd01a77`, integrity
+  `sha512-cbWrB5sYa23zamlmbl7Z9c/k+aTFZiOceznQpp+OXJGGuDEWmCYHoTzV1HH9eNTm0mRoQ6cjAmV7aiKzUlPFFg==`); GitHub `main` =
+  `696e733`, annotated tag `v0.6.1` pushed, Release `v0.6.1` created
+  (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.6.1`). Active profile switched to
+  `"opencode-prompt-fixer@0.6.1"`; `opencode plugin list` → `u-prompt-fixer 0.6.1 opencode-prompt-fixer@0.6.1`,
+  `opencode plugin check` → current. **Change:** frequency fallback for far typos — `оспики`/`осибки`/`ошпики`
+  candidates include `ошибки` (top for `осибки`); `npm test` **53/53 PASS**.
+- **0.6.0 (previous, 2026-12-23):** npm `0.6.0` (superseded); strict `dictionary-ru@3` + modern words + fused/context
+  rules, optional `ru-extended`; GitHub tag/release `v0.6.0`.
+  - npm `opencode-prompt-fixer@0.6.0` — `latest` = 0.6.0 at its time (web-auth/OTP publish 11:34Z;
   30 files, 3.5 MB packed / 13,963,989 B unpacked, shasum `1efbe3017eb84fa73ea682aa3cd9f61db308d3c8`, integrity
   `sha512-MaRaMIXwHP4Geggaa3LTma61A+zjTtDQSIDtBcukTVDfXXJezjNRgALf4hhqCQrUWn6q+WfXrFo1XEPVBVo1QQ==`); GitHub `main` =
   `bbfaa5a`, annotated tag `v0.6.0` pushed, Release `v0.6.0` created

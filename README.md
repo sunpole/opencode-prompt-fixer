@@ -9,8 +9,10 @@ optional (opt-in) auto-fix on send and blocking while errors remain; dictionarie
 panel (including optional extended `ru-extended` Hunspell dictionary); and an AI prompt assistant that works with the
 text in the composer.**
 
-Статус: **0.6.1 опубликован** — npm `opencode-prompt-fixer@0.6.1` (`latest` = 0.6.1), GitHub `main` + тег/релиз
-`v0.6.1` (точные размеры/контрольные суммы — в `CHANGELOG.md`, `PUBLISHING.md` и `docs/VERIFICATION.md`).
+Статус: **0.6.1 опубликован** — npm `opencode-prompt-fixer@0.6.1` (`latest` = 0.6.1, 30 файлов, 3.5 МБ packed /
+13 969 972 Б unpacked, shasum `4b4e16a52c77018a0430e4f0c32a413ebdd01a77`, integrity
+`sha512-cbWrB5sYa23zamlmbl7Z9c/k+aTFZiOceznQpp+OXJGGuDEWmCYHoTzV1HH9eNTm0mRoQ6cjAmV7aiKzUlPFFg==`),
+GitHub `main` + тег/релиз `v0.6.1`.
 **Главное в 0.6.1:** дальние опечатки по частотному словарю — `оспики`, `осибки`, `ошпики` теперь дают вариант
 **`ошибки`** (у `осибки` — первый, у `оспики` — среди 8 вариантов); строгая база `dictionary-ru@3` (146 269 статей)
 + 274 современные словоформы + частоты; `лась`/`сино` ловятся, `лиса`/`сено` — норма; правила слитных сочетаний и
