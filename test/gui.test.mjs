@@ -1190,7 +1190,7 @@ test("GUI: локаль EN и полнота ключей ru/en", async () => {
     "kind.typo", "kind.layout", "kind.punct", "kind.space", "kind.split", "kind.join", "kind.repeat",
     "kind.brand", "kind.grammar", "kind.custom", "kind.external", "hint.modeAsk", "hint.modeAuto",
     "rule.spelling", "rule.brand", "rule.custom", "rule.tsya", "rule.commaBefore", "rule.commaBut",
-    "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin", "rule.repeatedWord", "rule.layout", "rule.external",
+    "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin", "rule.repeatedWord", "rule.layout", "rule.external", "rule.fusedPhrase",
   ]) {
     assert.ok(ru[dyn] && en[dyn], dyn)
   }

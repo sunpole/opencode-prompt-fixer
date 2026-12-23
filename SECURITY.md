@@ -22,7 +22,7 @@ Never include real prompts, private code, API keys, tokens, service passwords, o
 short made-up Russian phrases. The maintainer aims to acknowledge reports within 7 days and to publish a fix and
 advisory once the issue is confirmed.
 
-## Surface (0.5.0)
+## Surface (0.6.0)
 
 - **Server part** `u-prompt-fixer` (`src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`):
   RPC v3 methods `status`, `analyze`, `resolve`, `history`, `settings`, `dictionaries`, `ai` with validated input:
@@ -57,10 +57,13 @@ advisory once the issue is confirmed.
   instance for that project** (`before`/`after` prompt text up to 20 000 chars and the changed items). It is not
   written to disk or logs, is cleared on restart, and is returned only via the authenticated local RPC `history` when
   the GUI asks. Restoring original text places it into the local composer only on explicit user press.
-- **Bundled dictionary and data files:** `data/ru-dict/ru_RU.aff`, `ru_RU.dic` (`ru-spelling-dictionary@1.0.9`,
-  MPL-2.0 / CC-BY-SA-3.0, KOI8-R converted to UTF-8) and `data/ru-freq.txt` / `data/en-common.txt` (CC BY-SA 4.0) are
-  read-only local files. `dictionary-ru` (BSD-3-Clause) is a fallback when bundled files are missing. The loader
-  decodes KOI8-R/Windows-1251 bytes with Node's built-in `TextDecoder` (no external code).
+- **Bundled data files:** base Russian spelling is `dictionary-ru@3` (npm, BSD-3-Clause, 146,269 entries) + curated
+  modern words in `src/core.mjs` + read-only `data/ru-freq.txt` / `data/en-common.txt` (CC BY-SA 4.0). The optional
+  extended Hunspell dictionary `data/ru-dict/ru_RU.aff`, `ru_RU.dic` (`ru-spelling-dictionary@1.0.9`, MPL-2.0 /
+  CC-BY-SA-3.0, KOI8-R converted to UTF-8) is loaded only when the user explicitly adds the `ru-extended` /
+  `builtin:ru-extended` module spec (or configures it in `options.dictionaries`); it is not loaded by default because
+  it accepts obscure words/proper names. The loader decodes KOI8-R/Windows-1251 bytes with Node's built-in
+  `TextDecoder` (no external code).
 - **Dictionary and checker modules:** `src/dictionary.mjs` loads additional dictionaries/checks only from what the user
   configured, placed in the project, or selected via the GUI:
   - `options.dictionaries` (≤ 10 entries, ≤ 160 chars, no control characters): npm package names resolved from project

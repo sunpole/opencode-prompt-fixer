@@ -17,7 +17,7 @@ const TECH_FREQ = 2500
 const DICT_ROOT_REL = path.join(".opencode", "prompt-fixer-dictionaries")
 const CHECKER_ROOT_REL = path.join(".opencode", "prompt-fixer-checkers")
 const CONFIG_REL = path.join(".opencode", "prompt-fixer-config.json")
-const BASE_DICTIONARY_ID = "ru-spelling-dictionary@1.0.9"
+const BASE_DICTIONARY_ID = "dictionary-ru@3"
 
 async function readLines(name) {
   try {
@@ -220,6 +220,11 @@ async function resolveModuleTarget(spec, projectDir) {
     if (!/^[A-Za-z0-9._-]+$/.test(repo)) throw new Error("bad github spec")
     target = path.resolve(projectDir || process.cwd(), DICT_ROOT_REL, repo)
     kindHint = "path"
+  } else if (spec === "ru-extended" || spec === "builtin:ru-extended" || spec === "opencode-prompt-fixer:ru-extended") {
+    // Встроенный дополнительный Hunspell-словарь на 575 484 слова (data/ru-dict) — НЕ подключается по умолчанию,
+    // потому что содержит много редких слов/имён, которые Windows-проверка считает ошибками.
+    target = fileURLToPath(new URL("../data/ru-dict/", import.meta.url))
+    kindHint = "bundled-optional"
   } else if (path.isAbsolute(spec)) {
     const root = projectDir ? path.resolve(projectDir) : ""
     const inside = root && (path.resolve(spec) === root || path.resolve(spec).startsWith(root + path.sep))
@@ -263,7 +268,8 @@ async function loadModuleSpec(spec, projectDir, nspell) {
     // Папка с данными (без исполнения кода): .aff/.dic, words.txt, words.json.
     const data = await loadDataFolder(target)
     if (data) {
-      return { ...data, source: kindHint === "package" ? "package" : "path", target }
+      const source = kindHint === "package" ? "package" : kindHint === "bundled-optional" ? "bundled-optional" : "path"
+      return { ...data, source, target }
     }
     // Пакет-папка: ищем точку входа.
     let entry = null
@@ -464,16 +470,19 @@ function makeCompositeSpell(baseSpell, extra, wordSet) {
 
 async function loadBaseRussian(nspell) {
   try {
+    // Строгая база как в Windows: стандартный словарь dictionary-ru (146 тыс. статей), к нему добавляются
+    // курируемая современная лексика (DEFAULT_WORDS) и частотные слова. Расширенный 575-тысячный словарь
+    // подключается только явно как модуль "ru-extended".
+    const { default: ru } = await import("dictionary-ru")
+    const pair = normalizeHunspellPair(ru.aff, ru.dic)
+    const spell = nspell(pair)
+    return { spell, aff: pair.aff, dic: pair.dic, entries: parseDicCount(pair.dic), id: BASE_DICTIONARY_ID, license: "BSD-3-Clause", source: "npm" }
+  } catch {
     const dir = fileURLToPath(new URL("../data/ru-dict/", import.meta.url))
     const [affBuf, dicBuf] = await Promise.all([readFile(path.join(dir, "ru_RU.aff")), readFile(path.join(dir, "ru_RU.dic"))])
     const pair = normalizeHunspellPair(affBuf, dicBuf)
     const spell = nspell(pair)
-    return { spell, aff: pair.aff, dic: pair.dic, entries: parseDicCount(pair.dic), id: BASE_DICTIONARY_ID, license: "MPL-2.0 / CC-BY-SA-3.0", source: "bundled" }
-  } catch {
-    const { default: ru } = await import("dictionary-ru")
-    const pair = normalizeHunspellPair(ru.aff, ru.dic)
-    const spell = nspell(pair)
-    return { spell, aff: pair.aff, dic: pair.dic, entries: parseDicCount(pair.dic), id: "dictionary-ru@3", license: "BSD-3-Clause", source: "npm-fallback" }
+    return { spell, aff: pair.aff, dic: pair.dic, entries: parseDicCount(pair.dic), id: "ru-spelling-dictionary@1.0.9", license: "MPL-2.0 / CC-BY-SA-3.0", source: "bundled-fallback" }
   }
 }
 
@@ -781,7 +790,9 @@ export async function loadDictionary(options = {}, projectDir = "") {
             ? "config"
             : mod.source === "package"
               ? "package"
-              : "path"
+              : mod.source === "bundled-optional"
+                ? "bundled-optional"
+                : "path"
       modules.push({ id: spec, kind: mod.kind, words, loaded: true, source, removable: true })
     } catch (e) {
       moduleErrors.push({ id: spec, error: String((e && e.message) || e).slice(0, 200) })

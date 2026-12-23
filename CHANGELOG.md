@@ -2,6 +2,13 @@
 
 All notable changes to `opencode-prompt-fixer` are recorded here.
 
+## 0.6.0 - 2026-12-23
+
+- **Strict Russian spelling closer to Windows.** The base checker is now `dictionary-ru@3` (146,269 entries, BSD-3-Clause) + built-in curated modern IT/AI words (274 forms in `DEFAULT_WORDS`) + frequency reranking, instead of treating the 575k extended dictionary as the default truth. The extended dictionary accepted rare words/proper names (`лась`, `сино`), so real typos were silently missed; now `лась` and `сино` are flagged (`сино` candidates include `сено`), while `лиса`/`сено` stay valid and modern IT vocabulary (`фреймворк`, `десктоп`, `аддон`, `кастомизация`, `виртуализация`, `промис`, `репозиторий`, `хэш`, `патч`, …) is recognized.
+- **Extended 575k dictionary is opt-in.** `data/ru-dict` (`ru-spelling-dictionary@1.0.9`, MPL-2.0 / CC-BY-SA-3.0) can be connected manually as the built-in module spec `ru-extended` / `builtin:ru-extended` (panel → Словарь → module field) when broader (but noisier) coverage is wanted; it is no longer loaded by default.
+- **Third-party modules remain supported:** GUI add files/folders/modules/checkers, `options.dictionaries`, project `.opencode/prompt-fixer-dictionaries/*`, `{ aff, dic }`, word lists, spell objects and `check(text)` checkers; AI tab can be used for contextual/spelling review beyond the dictionary.
+- Tests updated (`строгий словарь…` test: dictionary id `dictionary-ru@3`, `лась`/`сино` flagged, `лиса`/`сено` clean, modern phrase clean, `нейросет` candidates). `npm test` 52/52 PASS.
+
 ## 0.5.0 - 2026-12-23
 
 - **Send behavior is now opt-in by default.** Defaults changed from aggressive (`autoFixOnSend: true`, `fixAmbiguous: true`, `allowSendWithErrors: false`) to safe/non-intrusive: **`autoFixOnSend: false`, `fixAmbiguous: false`, `allowSendWithErrors: true`**. Out of the box the plugin only checks and shows findings in the composer/panel and never rewrites or blocks a prompt on send. Users who want automatic correction and/or fail-closed blocking enable the switches consciously in the panel «Настройки» (or set `autoFixOnSend: true`, `fixAmbiguous: true`, `allowSendWithErrors: false` in `opencode.jsonc` / project `.opencode/prompt-fixer-config.json`).

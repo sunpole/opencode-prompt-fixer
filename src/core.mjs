@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.5.0"
+export const VERSION = "0.6.0"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 
@@ -180,6 +180,127 @@ export const DEFAULT_WORDS = [
   "корутину",
   "корутиной",
   "корутин",
+  "фреймворк",
+  "фреймворка",
+  "фреймворку",
+  "фреймворком",
+  "фреймворке",
+  "фреймворки",
+  "фреймворков",
+  "десктоп",
+  "десктопа",
+  "десктопы",
+  "десктопов",
+  "десктопный",
+  "десктопная",
+  "десктопное",
+  "десктопные",
+  "аддон",
+  "аддона",
+  "аддоны",
+  "аддонов",
+  "кастомизация",
+  "кастомизации",
+  "кастомизацию",
+  "кастомизацией",
+  "масштабируемость",
+  "масштабируемости",
+  "масштабируемостью",
+  "шардирование",
+  "шардирования",
+  "шардированию",
+  "контейнеризация",
+  "контейнеризации",
+  "контейнеризацию",
+  "оркестрация",
+  "оркестрации",
+  "оркестрацию",
+  "виртуализация",
+  "виртуализации",
+  "виртуализацию",
+  "браузерный",
+  "браузерная",
+  "браузерное",
+  "браузерные",
+  "браузерного",
+  "кроссплатформенный",
+  "кроссплатформенная",
+  "кроссплатформенное",
+  "кроссплатформенные",
+  "деструктор",
+  "деструктора",
+  "деструкторы",
+  "деструкторов",
+  "многопоточность",
+  "многопоточности",
+  "многопоточностью",
+  "промис",
+  "промиса",
+  "промисы",
+  "промисов",
+  "репозиторий",
+  "репозитория",
+  "репозитории",
+  "репозиториев",
+  "репозиторием",
+  "мементо",
+  "хэш",
+  "хэша",
+  "хэшу",
+  "хэшем",
+  "хэши",
+  "хэшей",
+  "хэширование",
+  "хэширования",
+  "патч",
+  "патча",
+  "патчу",
+  "патчем",
+  "патчи",
+  "патчей",
+  "веб",
+  "веба",
+  "вебу",
+  "вебом",
+  "логин",
+  "логина",
+  "логины",
+  "логинов",
+  "бэклог",
+  "бэклога",
+  "бэклоги",
+  "спринт",
+  "спринта",
+  "спринты",
+  "спринтов",
+  "дедлайн",
+  "дедлайна",
+  "дедлайны",
+  "дедлайнов",
+  "аптайм",
+  "аптайма",
+  "даунтайм",
+  "даунтайма",
+  "апдейт",
+  "апдейта",
+  "апдейты",
+  "апдейтов",
+  "апгрейд",
+  "апгрейда",
+  "апгрейды",
+  "бэкап",
+  "бэкапа",
+  "бэкапы",
+  "бэкапов",
+  "фича",
+  "фичи",
+  "фичу",
+  "фичей",
+  "фич",
+  "скрипт",
+  "скрипта",
+  "скрипты",
+  "скриптов",
 ]
 
 // Транслит распространённых названий/брендов: подсказываем каноническое написание.
@@ -470,11 +591,28 @@ export function rankCandidates(originalLower, rawList, freq) {
   return [...seen.values()].sort((a, b) => a.score - b.score)
 }
 
+const PLURAL_PREV = new Set(["они", "мы", "вы"])
+
+// Слитные служебные сочетания (идеи из открытых правил Orthos/LanguageTool, реализация своя):
+// «незнаю» -> «не знаю», «вообщем» -> «в общем», «врятли» -> «вряд ли» и т. п.
+const FUSED_FIXES = new Map([
+  ["незнаю", { value: "не знаю", ambiguous: false }],
+  ["немогу", { value: "не могу", ambiguous: false }],
+  ["нехочу", { value: "не хочу", ambiguous: false }],
+  ["небуду", { value: "не буду", ambiguous: false }],
+  ["небыло", { value: "не было", ambiguous: false }],
+  ["врятли", { value: "вряд ли", ambiguous: false }],
+  ["наврятли", { value: "навряд ли", ambiguous: false }],
+  ["попрежнему", { value: "по-прежнему", ambiguous: false }],
+  ["вообщем", { value: "в общем", ambiguous: true, extra: ["вообще"] }],
+])
+
 function contextBoost(list, prevLower) {
   if (!prevLower || !list.length) return list
   const wantsInf = INFINITIVE_PREV.has(prevLower)
   const wantsThird = THIRD_PERSON_PREV.has(prevLower)
-  if (!wantsInf && !wantsThird) return list
+  const wantsPlural = PLURAL_PREV.has(prevLower)
+  if (!wantsInf && !wantsThird && !wantsPlural) return list
   const out = list.map((c) => {
     let delta = 0
     const v = String(c.value)
@@ -485,6 +623,10 @@ function contextBoost(list, prevLower) {
     if (wantsThird) {
       if (PRESENT_END_RE.test(v)) delta -= 0.14
       else if (INFINITIVE_END_RE.test(v)) delta += 0.06
+    }
+    if (wantsPlural) {
+      if (/(ут|ют|ат|ят)$/.test(v)) delta -= 0.2
+      else if (/(ит|ет|ёт|тся)$/.test(v)) delta += 0.08
     }
     return delta ? { ...c, score: round2(c.score + delta) } : c
   })
@@ -555,6 +697,12 @@ function computeCyrillicCandidates(spell, lower, freq, prevLower) {
         // «настройка», а не дефисная частица.
         const hf = freq ? Number(freq.get(a + "-" + b)) || 0 : 0
         raw.push({ value: a + "-" + b, dist: 0.15, base: hf ? 0 : 1.0 })
+        raw.push({ value: a + " " + b, dist: 1.1, base: 0.2 })
+        continue
+      }
+      // Наречия «по-...»: «попрежнему» -> «по-прежнему», «помоему» -> «по-моему».
+      if (a === "по" && /(ому|ему|ски|ьи)$/.test(b)) {
+        raw.push({ value: a + "-" + b, dist: 0.15, base: 0 })
         raw.push({ value: a + " " + b, dist: 1.1, base: 0.2 })
         continue
       }
@@ -950,6 +1098,24 @@ export function analyze(text, options = {}) {
           candidates: [{ value: brand }],
           ambiguous: false,
           note: brand,
+        })
+        continue
+      }
+      const fused = FUSED_FIXES.get(w.lower)
+      if (fused) {
+        const candidates = [{ value: applyCase(raw, fused.value) }]
+        for (const extraValue of fused.extra || []) {
+          candidates.push({ value: applyCase(raw, extraValue) })
+        }
+        push({
+          kind: "split",
+          rule: "fused_phrase",
+          start: w.start,
+          end: w.end,
+          original: raw,
+          replacement: candidates[0].value,
+          candidates,
+          ambiguous: !!fused.ambiguous,
         })
         continue
       }

@@ -394,11 +394,12 @@ test("сценарий из диктовки: союзы, вводные и сл
 
 // ---------------------------------------------------------------- уровень Windows: современный словарь
 
-test("современный встроенный словарь: 575k слов, ИТ-лексика и свежие опечатки", () => {
-  assert.equal(dict.meta.dictionary, "ru-spelling-dictionary@1.0.9")
-  assert.ok(dict.meta.ruWords > 500000, "слов в базовом словаре: " + dict.meta.ruWords)
-  assert.equal(dict.meta.modules[0].source, "bundled")
+test("строгий словарь: dictionary-ru + современная лексика, ложные слова лась/сино ловятся", () => {
+  assert.equal(dict.meta.dictionary, "dictionary-ru@3")
+  assert.ok(dict.meta.ruWords > 100000, "слов в базовом словаре: " + dict.meta.ruWords)
+  assert.equal(dict.meta.modules[0].source, "npm")
   assert.equal(dict.meta.modules[0].removable, false)
+  assert.equal(dict.meta.license, "BSD-3-Clause")
   assert.ok(dict.meta.freqWords >= 30000)
   const modern =
     "нейросеть токенизация эмбеддинг кэширование валидация рефакторинг бэкенд фронтенд фреймворк колбэк вебхук пулреквест"
@@ -412,6 +413,16 @@ test("современный встроенный словарь: 575k слов,
     "варианты нейросети/нейросеть: " + it.candidates.map((c) => c.value).join(","),
   )
   assert.equal(run("почиму").issues[0].replacement, "почему")
+  // Строгая база как у Windows: редкие/словарные артефакты 575k-словаря больше не считаются нормой
+  const l = run("лась")
+  assert.equal(l.issues.length, 1, JSON.stringify(l.issues))
+  assert.equal(l.issues[0].kind, "typo")
+  assert.equal(l.issues[0].original, "лась")
+  const s = run("сино")
+  assert.equal(s.issues.length, 1, JSON.stringify(s.issues))
+  assert.ok(s.issues[0].candidates.some((c) => c.value === "сено"), "сено среди вариантов: " + s.issues[0].candidates.map((c) => c.value).join(","))
+  assert.equal(run("лиса").issues.length, 0)
+  assert.equal(run("сено").issues.length, 0)
 })
 
 test("современный словарь не ломает спорные места и разорванные слова", () => {
@@ -425,6 +436,30 @@ test("современный словарь не ломает спорные м�
   assert.equal(r2.issues.length, 1, JSON.stringify(r2.issues))
   assert.equal(r2.issues[0].kind, "join")
   assert.equal(fixAll("исправл ение ошибок"), "исправление ошибок")
+})
+
+test("слитные сочетания и контекст числа: незнаю → не знаю, врятли → вряд ли, они пишкт → пишут", () => {
+  const fused = (text) => run(text).issues.find((i) => i.rule === "fused_phrase")
+  const a = fused("я незнаю куда идти")
+  assert.ok(a, "незнаю найдено")
+  assert.equal(a.original, "незнаю")
+  assert.equal(a.replacement, "не знаю")
+  assert.equal(a.ambiguous, false)
+  const b = fused("вообщем всё понятно")
+  assert.ok(b)
+  assert.equal(b.replacement, "в общем")
+  assert.equal(b.ambiguous, true)
+  assert.ok(b.candidates.some((c) => c.value === "вообще"))
+  assert.equal(fused("мы врятли успеем").replacement, "вряд ли")
+  assert.equal(fused("я попрежнему жду").replacement, "по-прежнему")
+  const pm = run("помоему это хорошо").issues.find((i) => i.kind === "typo")
+  assert.ok(pm)
+  assert.equal(pm.candidates[0].value, "по-моему")
+  // контекст числа: «они пишкт» -> пишут, «он пишкт» -> пишет
+  const oni = run("они пишкт").issues.find((i) => i.kind === "typo")
+  assert.equal(oni.candidates[0].value, "пишут")
+  const on = run("он пишкт").issues.find((i) => i.kind === "typo")
+  assert.equal(on.candidates[0].value, "пишет")
 })
 
 test("fixPromptForSend: автоисправление за проходы, спорные по флагу, остаток для блокировки", () => {

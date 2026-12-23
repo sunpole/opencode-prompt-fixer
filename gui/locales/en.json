@@ -84,6 +84,7 @@
   "rule.custom": "Your replacement from the dictionary",
   "rule.tsya": "Spelling: -тся / -ться",
   "rule.external": "Third-party check: {{note}}",
+  "rule.fusedPhrase": "Glued phrase — write it separately or with a hyphen",
   "kind.brand": "name",
   "kind.grammar": "grammar",
   "kind.custom": "custom fix",

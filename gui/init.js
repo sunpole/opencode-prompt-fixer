@@ -1239,6 +1239,8 @@ module.exports = plugin.defineWindow((ctx) => {
       case "tsya_infinitive":
       case "tsya_third_person":
         return I18n.T("rule.tsya");
+      case "fused_phrase":
+        return I18n.T("rule.fusedPhrase");
       default:
         return I18n.T("rule.spelling");
     }
