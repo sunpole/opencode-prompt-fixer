@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.6.0"
+export const VERSION = "0.6.1"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 
@@ -709,6 +709,21 @@ function computeCyrillicCandidates(spell, lower, freq, prevLower) {
       if (lower.length < 7) continue
       if ((!fa || !fb) && (a.length < 3 || b.length < 3)) continue
       raw.push({ value: a + " " + b, dist: 1.15, base: 0.2 })
+    }
+  }
+  // Дальние опечатки по частотному словарю: «оспики» → «ошибки» (3 замены, nspell такое не подсказывает).
+  // Смотрим только слова близкой длины с совпадающей первой/второй буквой и заметно штрафуем-поощряем частотные.
+  if (freq && lower.length >= 4) {
+    const first = lower[0]
+    const second = lower[1]
+    for (const [w, count] of freq) {
+      if (!count || w === lower) continue
+      if (Math.abs(w.length - lower.length) > 1) continue
+      if (w[0] !== first && w[1] !== second) continue
+      const dist = editCost(lower, w)
+      if (dist > 3.2) continue
+      if (spell && typeof spell.correct === "function" && !spell.correct(w)) continue
+      raw.push({ value: w, dist, base: 0.25 })
     }
   }
   const ranked = rankCandidates(lower, raw, freq).filter((c) => c.freq > 0 || c.dist <= 1.01 || /\s/.test(c.value))

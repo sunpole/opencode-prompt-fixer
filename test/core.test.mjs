@@ -237,9 +237,10 @@ test("код, ссылки, пути, упоминания, команды и и
   const text =
     "исправь фнкцыю в `const ghbdtn = 1` и```\nghbdtn\n```\nи в src/ghbdtn.ts, @ghbdtn, /ab-report, https://ghbdtn.ru/превет, mail@ghbdtn.ru, а то превет"
   const r = run(text)
-  assert.equal(r.issues.length, 1, JSON.stringify(r.issues))
-  assert.equal(r.issues[0].original, "превет")
-  assert.equal(r.issues[0].replacement, "привет")
+  // «фнкцыю» и «превет» — реальные опечатки вне защищённых областей; защищённые фрагменты не тронуты
+  assert.equal(r.issues.length, 2, JSON.stringify(r.issues))
+  assert.ok(r.issues.every((it) => it.original === "фнкцыю" || it.original === "превет"), JSON.stringify(r.issues.map((it) => it.original)))
+  assert.equal(r.issues.find((it) => it.original === "превет").replacement, "привет")
   assert.equal(fixAll("foo_bar1 и test2case и x86_64"), "foo_bar1 и test2case и x86_64")
 })
 
@@ -423,6 +424,10 @@ test("строгий словарь: dictionary-ru + современная ле
   assert.ok(s.issues[0].candidates.some((c) => c.value === "сено"), "сено среди вариантов: " + s.issues[0].candidates.map((c) => c.value).join(","))
   assert.equal(run("лиса").issues.length, 0)
   assert.equal(run("сено").issues.length, 0)
+  // Дальние опечатки по частотному словарю: оспики/осибки/ошпики подсказывают «ошибки»
+  const osp = run("оспики").issues[0]
+  assert.ok(osp && osp.candidates.some((c) => c.value === "ошибки"), "ошибки среди вариантов осмики: " + (osp ? osp.candidates.map((c) => c.value).join(",") : "нет находки"))
+  assert.equal(run("осибки").issues[0].candidates[0].value, "ошибки")
 })
 
 test("современный словарь не ломает спорные места и разорванные слова", () => {

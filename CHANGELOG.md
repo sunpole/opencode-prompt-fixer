@@ -2,6 +2,10 @@
 
 All notable changes to `opencode-prompt-fixer` are recorded here.
 
+## 0.6.1 - 2026-12-23
+
+- **Far-typo frequency fallback.** Candidate generation now scans the frequency list for same-length words sharing the first/second letter (distance up to 3.2) when the usual one-edit/nspell suggestions miss a frequent word. `оспики`, `осибки`, `ошпики` now offer `ошибки` (for `осибки` it is the top candidate; `оспики` candidates include `ошибки` at the end of the 8-button list). Test added; `npm test` 53/53 PASS.
+
 ## 0.6.0 - 2026-12-23
 
 - **Strict Russian spelling closer to Windows.** The base checker is now `dictionary-ru@3` (146,269 entries, BSD-3-Clause) + built-in curated modern IT/AI words (274 forms in `DEFAULT_WORDS`) + frequency reranking, instead of treating the 575k extended dictionary as the default truth. The extended dictionary accepted rare words/proper names (`лась`, `сино`), so real typos were silently missed; now `лась` and `сино` are flagged (`сино` candidates include `сено`), while `лиса`/`сено` stay valid and modern IT vocabulary (`фреймворк`, `десктоп`, `аддон`, `кастомизация`, `виртуализация`, `промис`, `репозиторий`, `хэш`, `патч`, …) is recognized.
