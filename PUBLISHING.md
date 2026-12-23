@@ -2,7 +2,18 @@
 
 ## Current state (2026-12-23)
 
-- **0.6.1 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.6.1` — `latest` = 0.6.1 (web-auth/OTP publish 12:17Z;
+- **0.6.2 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.6.2` — `latest` = 0.6.2 (web-auth/OTP publish; 30 files,
+  3.5 MB packed / 13,974,046 B unpacked, shasum `11a5c524520d32124c9566dca1328dc5aa03913f`, integrity
+  `sha512-gU/J0JtaneY5S0+P1bbNmjITkup69Gqo5F0KkXs18QnDIchUpvclV35PfpUzETAaOdXfNh0FRze1hDGnuwJqbA==`); GitHub `main` =
+  `c5fc6d0`, annotated tag `v0.6.2` pushed, Release `v0.6.2` created
+  (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.6.2`). Active profile switched to
+  `"opencode-prompt-fixer@0.6.2"`; `opencode plugin list` → `u-prompt-fixer 0.6.2 opencode-prompt-fixer@0.6.2`,
+  `opencode plugin check` → current; Desktop 2.6.7 hot-reloaded the GUI (panel footer `v0.6.2`). **Change:** include
+  `editor.Version()` in `view.Memo` keys (`customEditor` in the slot; `wordEditor`, `aiEditor`, `dictSpecEditor` in the
+  panel) — «Свой вариант», dictionary fields and AI request field take focus and input again; `npm test` **54/54 PASS**.
+  Publish notes: first attempt hit EOTP web-auth timeout/404; the successful auth publish happened on the user's session,
+  an extra retry reported `cannot publish over the previously published versions: 0.6.2` (confirming it was live).
+- **0.6.1 (previous, 2026-12-23):** npm `0.6.1` (superseded);
   30 files, 3.5 MB packed / 13,969,972 B unpacked, shasum `4b4e16a52c77018a0430e4f0c32a413ebdd01a77`, integrity
   `sha512-cbWrB5sYa23zamlmbl7Z9c/k+aTFZiOceznQpp+OXJGGuDEWmCYHoTzV1HH9eNTm0mRoQ6cjAmV7aiKzUlPFFg==`); GitHub `main` =
   `696e733`, annotated tag `v0.6.1` pushed, Release `v0.6.1` created

@@ -1,10 +1,23 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.6.1)
+# Verification record — Prompt Fixer (0.1.0 → 0.6.2)
 
-Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode 2.6.6, OpenCode Desktop 2.6.6. Latest plugin
-version **0.6.1** — published to npm (`opencode-prompt-fixer@0.6.1`, `latest` = 0.6.1) and GitHub (`main` `696e733`,
-tag/release `v0.6.1`). Previous versions: 0.6.0, 0.5.0, 0.4.0 (2026-12-23).
+Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
+Latest plugin version **0.6.2** — published to npm (`opencode-prompt-fixer@0.6.2`, `latest` = 0.6.2) and GitHub (`main`
+`c5fc6d0`, tag/release `v0.6.2`). Previous versions: 0.6.1, 0.6.0, 0.5.0, 0.4.0 (2026-12-23).
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.6.2 — ui.field focus/input fix (editor.Version in view.Memo)
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **54/54** (33 engine + 21 GUI); `version:check` OK 0.6.2 |
+| Regression test | PASS | `GUI: версии редакторов входят в view.Memo — поля ui.field получают фокус в Desktop`: mock `view.Memo` records versions; `customEditor.Focus()`/`SetText()` change the slot version; `wordEditor`/`aiEditor`/`dictSpecEditor` focus/edit change the panel version. Without the fix the recorded version stays the same (reproduces anomalyco/opencode#74815). Mock editor now models `Focus`/`Blur`/`Focused`/`Version`. |
+| Live Desktop 2.6.7 — «Свой вариант» | PASS | On the fixed cached GUI (hot reload, approval dialog for changed hash approved), card for `ошебка`/`робатоет`: clicking the field at rect center focuses the host Edit (`FocusedElement aid=input`, `HasKeyboardFocus=true`); typing ` тест` changes value `ошибка` → `ошибка тест`; 5×Backspace returns `ошибка`. User confirmed: «ошибка текст свой вариант работает». |
+| Live Desktop 2.6.7 — panel fields | PASS | Dictionary tab: `dictSpecEditor` (module spec) and `wordEditor` clicked → focused (`aid=input`, `hasFocus=true`), typed `тест` appeared, cleared via Backspace; AI tab: `aiEditor` (multiline) clicked → focused, typed `тест` value shown; Backspace cleared. Composer draft was not altered. |
+| npm publish `opencode-prompt-fixer@0.6.2` | PASS | Registry `latest` = 0.6.2; 30 files, unpackedSize 13,974,046, shasum `11a5c524520d32124c9566dca1328dc5aa03913f`, integrity `sha512-gU/J0JtaneY5S0+P1bbNmjITkup69Gqo5F0KkXs18QnDIchUpvclV35PfpUzETAaOdXfNh0FRze1hDGnuwJqbA==`. First visible-terminal attempt: EOTP web-auth link expired (404 on `/-/v1/done`); another attempt succeeded via user's npm auth; an extra retry reported `cannot publish over the previously published versions: 0.6.2` (version already live). |
+| Active profile install | PASS | global `opencode.jsonc` → `"opencode-prompt-fixer@0.6.2"`; `opencode plugin list` → `u-prompt-fixer 0.6.2 opencode-prompt-fixer@0.6.2`; `opencode plugin check` → `u-prompt-fixer 0.6.2 (current)`; cached npm `gui/init.js` hash equals local (`0F02BC72…`), contains `editorVersion(customEditor)` and panel editor versions; Desktop panel footer `Prompt Fixer · RPC u-prompt-fixer · v0.6.2` (user screenshot). |
+| GitHub release `v0.6.2` | PASS | commit `c5fc6d0` on `main`, annotated tag `v0.6.2`, release `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.6.2`. |
+| Root cause reference | PASS | Host explanation for the same pattern (`view.Memo` around `ui.field` without `editor.Version()` caches `focused:false` snapshot; clicks/keys never update the `TextSpec`): anomalyco/opencode issue #74815 (closed as plugin-side fix; affected Desktop 2.6.6). |
 
 ## 0.6.1 — frequency fallback for far typos (оспики/осибки → ошибки)
 

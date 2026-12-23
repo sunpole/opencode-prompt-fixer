@@ -9,7 +9,10 @@ optional (opt-in) auto-fix on send and blocking while errors remain; dictionarie
 panel (including optional extended `ru-extended` Hunspell dictionary); and an AI prompt assistant that works with the
 text in the composer.**
 
-Статус: **0.6.2 опубликован** — npm `opencode-prompt-fixer@0.6.2` (`latest` = 0.6.2), GitHub `main` + тег/релиз `v0.6.2`.
+Статус: **0.6.2 опубликован** — npm `opencode-prompt-fixer@0.6.2` (`latest` = 0.6.2, 30 файлов, 3.5 МБ packed /
+13 974 046 Б unpacked, shasum `11a5c524520d32124c9566dca1328dc5aa03913f`, integrity
+`sha512-gU/J0JtaneY5S0+P1bbNmjITkup69Gqo5F0KkXs18QnDIchUpvclV35PfpUzETAaOdXfNh0FRze1hDGnuwJqbA==`),
+GitHub `main` `c5fc6d0` + тег/релиз `v0.6.2`.
 **Главное в 0.6.2:** исправлен ввод в поля плагина в OpenCode Desktop 2.6.7 — «Свой вариант», поле слова/модуля
 словаря и запрос ИИ снова получают фокус и печатаются (`editor.Version()` добавлен в ключи `view.Memo`; та же причина,
 что в anomalyco/opencode#74815). В 0.6.1: дальние опечатки по частотному словарю — `оспики`, `осибки`, `ошпики` дают
@@ -17,9 +20,9 @@ text in the composer.**
 `лась`/`сино` ловятся, `лиса`/`сено` — норма; слитные сочетания и контекст (`незнаю → не знаю`, `врятли → вряд ли`,
 `попрежнему → по-прежнему`, `вообщем → в общем`, `они пишкт → пишут`); расширенный словарь — опциональный модуль
 `ru-extended`. По умолчанию автоисправление и блокировка отправки выключены. Тесты **54/54 PASS**; живая проверка
-на OpenCode Desktop 2.6.7: поле «Свой вариант» и поля панели принимают фокус и ввод. Установленный глобально плагин —
-`opencode-prompt-fixer@0.6.2` (npm). Чек-лист публикации — `PUBLISHING.md`, проверки — `docs/VERIFICATION.md`,
-словари — `docs/DICTIONARIES.md`.
+на OpenCode Desktop 2.6.7: поле «Свой вариант» и поля панели («Словарь», «ИИ») принимают фокус и ввод, после установки
+0.6.2 панель показывает `v0.6.2`. Установленный глобально плагин — `opencode-prompt-fixer@0.6.2` (npm). Чек-лист
+публикации — `PUBLISHING.md`, проверки — `docs/VERIFICATION.md`, словари — `docs/DICTIONARIES.md`.
 
 OpenCode и OpenCode Desktop развивает команда OpenCode ([opencode.ai](https://opencode.ai)); это неофициальный
 community-плагин, не связанный с командой OpenCode и не одобренный ею.
