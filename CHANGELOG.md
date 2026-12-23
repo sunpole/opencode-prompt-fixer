@@ -2,6 +2,13 @@
 
 All notable changes to `opencode-prompt-fixer` are recorded here.
 
+## 0.5.0 - 2026-12-23
+
+- **Send behavior is now opt-in by default.** Defaults changed from aggressive (`autoFixOnSend: true`, `fixAmbiguous: true`, `allowSendWithErrors: false`) to safe/non-intrusive: **`autoFixOnSend: false`, `fixAmbiguous: false`, `allowSendWithErrors: true`**. Out of the box the plugin only checks and shows findings in the composer/panel and never rewrites or blocks a prompt on send. Users who want automatic correction and/or fail-closed blocking enable the switches consciously in the panel «Настройки» (or set `autoFixOnSend: true`, `fixAmbiguous: true`, `allowSendWithErrors: false` in `opencode.jsonc` / project `.opencode/prompt-fixer-config.json`).
+- `fixPromptForSend` also respects conservative defaults (`autoFix`/`includeAmbiguous` apply only when explicitly `true`); the server `prompt` hook returns early when auto-fix is off and sending with errors is allowed.
+- GUI `Store` defaults and server status fallbacks updated to `false / false / true`; tests updated (switch test now starts `выкл / выкл / вкл`, toggles to `вкл / выкл` and back; panel settings text expects defaults `выкл / вкл`).
+- Version bump to `0.5.0`; README/SECURITY/VERIFICATION/PUBLISHING/CONTINUE_HERE describe opt-in defaults and the new switch instructions. No new dependencies.
+
 ## 0.4.0 - 2026-12-23
 
 - **Russian proofreading raised to a Windows-like level.** The base dictionary is now the bundled modern Russian Hunspell dictionary `ru-spelling-dictionary@1.0.9` (575,484 entries, MPL-2.0 / CC-BY-SA-3.0, KOI8-R converted to UTF-8) instead of the 146k-entry `dictionary-ru` (kept only as a fallback). Modern IT/AI vocabulary (`нейросеть`, `токенизация`, `эмбеддинг`, `валидация`, `рефакторинг`, `бэкенд`, `фронтенд`, `фреймворк`, `колбэк`, `вебхук`, `пулреквест`, …) is recognized; built-in Russian tech words also get a frequency boost so `нейросет → нейросети/нейросеть`; hyphen-particle candidates not present in the frequency list are penalized (`настроика → настройка`, not `настрои-ка`); a split word (`исправл ение`) produces one `word_join` finding instead of noisy per-part suggestions. New loader auto-converts KOI8-R / Windows-1251 Hunspell dictionaries and Windows-1251 text/JSON word lists to UTF-8.

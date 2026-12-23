@@ -22,7 +22,7 @@ Never include real prompts, private code, API keys, tokens, service passwords, o
 short made-up Russian phrases. The maintainer aims to acknowledge reports within 7 days and to publish a fix and
 advisory once the issue is confirmed.
 
-## Surface (0.4.0)
+## Surface (0.5.0)
 
 - **Server part** `u-prompt-fixer` (`src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`):
   RPC v3 methods `status`, `analyze`, `resolve`, `history`, `settings`, `dictionaries`, `ai` with validated input:
@@ -42,14 +42,17 @@ advisory once the issue is confirmed.
   never prompt text (the blocked-send warning logs only the number of remaining findings). The hook reads project words
   and fixes from `<project>/.opencode/prompt-fixer-words.txt` (regular file, ≤ 64 KiB: ≤ 300 allowed words and ≤ 100
   `word => replacement` custom fixes).
-- **Send auto-fix and blocking (new in 0.4.0):** the `prompt` hook runs up to two analyze→apply passes
-  (`autoFixOnSend: true`, `fixAmbiguous: true` by default). If findings remain and `allowSendWithErrors` is `false`
-  (default), the hook throws an error so OpenCode does not admit the prompt to the model (fail-closed; the error text
-  contains only the remaining count and a settings hint). Slash commands, prompts > 20 000 chars and prompts with
-  `agents`/`skills`/`files` attachments are skipped. The GUI Settings tab calls RPC `settings`; the three flags are
-  saved per project in `<project>/.opencode/prompt-fixer-config.json` (only known boolean keys, dictionary specs and a
-  disabled list — validated, size-limited, no prompt text). `opencode.jsonc` options `autoFixOnSend`, `fixAmbiguous`,
-  `allowSendWithErrors` are read at setup.
+- **Send auto-fix and blocking (opt-in since 0.5.0):** defaults are `autoFixOnSend: false`, `fixAmbiguous: false`,
+  `allowSendWithErrors: true`. With these defaults the `prompt` hook returns immediately and never edits or blocks the
+  prompt; the plugin only shows findings. When the user enables `autoFixOnSend` (panel «Настройки» or `opencode.jsonc` /
+  project config), the hook runs up to two analyze→apply passes; `fixAmbiguous: true` also applies ambiguous findings.
+  If findings remain and `allowSendWithErrors` is `false` (user turned off the allow switch), the hook throws an error
+  so OpenCode does not admit the prompt to the model (fail-closed; error text contains only the remaining count and a
+  settings hint; Desktop shows `Checking delivery · server error`). Slash commands, prompts > 20 000 chars and prompts
+  with `agents`/`skills`/`files` attachments are skipped. The GUI Settings tab calls RPC `settings`; flags are saved per
+  project in `<project>/.opencode/prompt-fixer-config.json` (only known boolean keys, dictionary specs and a disabled
+  list — validated, size-limited, no prompt text). `opencode.jsonc` options `autoFixOnSend`, `fixAmbiguous`,
+  `allowSendWithErrors` are read at setup; project config overrides them.
 - **Send-fix history:** the prompt hook keeps the last 20 auto-fixes **in the server process memory of the plugin
   instance for that project** (`before`/`after` prompt text up to 20 000 chars and the changed items). It is not
   written to disk or logs, is cleared on restart, and is returned only via the authenticated local RPC `history` when

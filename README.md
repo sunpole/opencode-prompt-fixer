@@ -25,10 +25,11 @@ community-плагин, не связанный с командой OpenCode и 
   entries) + built-in Russian IT/AI vocabulary, frequency reranking, `ё` variants, context boost and up to 8
   candidates; catches typos, wrong keyboard layout, brand transliterations, hyphenated particles (`чтото → что-то`),
   `-тся/-ться`, spacing and punctuation.
-- **Auto-fix and fail-closed send:** before the prompt reaches the model, the server hook fixes confident and
-  ambiguous errors (up to 2 passes). If anything remains, sending is blocked (`allowSendWithErrors: false` by default);
-  the Settings tab has switches for auto-fix on send, ambiguous fixes and allowing sends with errors (saved per
-  project).
+- **Opt-in auto-fix and fail-closed send (since 0.5.0):** by default the plugin only checks and shows findings —
+  `autoFixOnSend: false`, `fixAmbiguous: false`, `allowSendWithErrors: true` — so it never rewrites or blocks prompts
+  unless you enable it. Turn on «Автоисправлять при отправке» (and optionally turn off «Разрешать отправку с
+  неисправленными ошибками» to block sends with remaining errors) in the Settings tab or `opencode.jsonc`; the hook then
+  fixes findings in up to 2 passes and blocks when `allowSendWithErrors: false` and findings remain.
 - **Dictionaries and third-party checks in one place:** in the Dictionary tab add local files (`.aff`+`.dic`,
   `words.txt`, `words.json`, `.mjs/.js` checker), a folder or an npm/`github:`/path module; the plugin copies data to
   the project and registers it, then you can disable/enable/remove modules without editing `opencode.jsonc`.
@@ -108,27 +109,28 @@ community-плагин, не связанный с командой OpenCode и 
 Спорные места (несколько близких кандидатов, слитные/разорванные слова, пунктуация) помечаются `ambiguous`. Транслиты
 брендов, частицы через дефис и `-тся/-ться` — уверенные находки.
 
-### Автоисправление при отправке и запрет отправки с ошибками
+### Автоисправление при отправке и запрет отправки с ошибками (по умолчанию выключены)
 
-По умолчанию при отправке (`session.hook("prompt")`) сервер:
+С версии 0.5.0 по умолчанию плагин **только проверяет** текст и показывает находки в полосе/панели. Серверный hook при
+отправке ничего не меняет и не блокирует: `autoFixOnSend: false`, `fixAmbiguous: false`, `allowSendWithErrors: true`.
+Никто не исправляет и не задерживает промпты без вашего явного решения — автоматизация включается в настройках.
 
-1. анализирует промпт;
-2. **автоматически исправляет** находки — уверенные и спорные (`autoFixOnSend: true`, `fixAmbiguous: true`), до двух
-   проходов «анализ → применить» (чтобы охватить пересечения и новые находки);
-3. если после автоисправления находки всё ещё остались (например, автоисправление или исправление спорных выключено,
-   либо проверщик вернул неустранимую находку) и **`allowSendWithErrors` выключен (по умолчанию)** — hook выбрасывает
-   ошибку, и OpenCode **не допускает промпт к модели**. В CLI `opencode run` это выглядит как `UnexpectedStatus: 500`
-   и код выхода 1; в Desktop отправка не проходит, текст остаётся в поле ввода — исправьте ошибки или включите
-   переключатель;
-4. если `allowSendWithErrors: true` — промпт уходит как есть (после автоисправления, если оно включено).
+Если она нужна, откройте панель → «Настройки» (значения сохраняются **для проекта** в
+`<проект>/.opencode/prompt-fixer-config.json`; те же опции можно задать в `opencode.jsonc`):
 
-Переключатели в панели → «Настройки» (сохраняются **для проекта** в `<проект>/.opencode/prompt-fixer-config.json`,
-рядом можно задать те же опции в `opencode.jsonc`):
+- **«Автоисправлять при отправке»** (`autoFixOnSend`, по умолчанию **выкл**) — hook анализирует промпт и применяет
+  находки (до двух проходов «анализ → применить», чтобы охватить пересечения и новые находки);
+- **«Исправлять спорные места при отправке»** (`fixAmbiguous`, по умолчанию **выкл**) — вместе с уверенными
+  исправлять и спорные находки (запятые, слипшиеся/разорванные слова и т. п.);
+- **«Разрешать отправку с неисправленными ошибками»** (`allowSendWithErrors`, по умолчанию **вкл**) — пока включено,
+  оставшиеся находки не мешают отправке. Чтобы получить запрет отправки, выключите этот переключатель **вместе** с
+  включённым `autoFixOnSend`: тогда после автоисправления оставшиеся находки заставят hook выбросить ошибку, и OpenCode
+  **не допустит промпт к модели** (в CLI `opencode run` это `UnexpectedStatus: 500` и код выхода 1; в Desktop —
+  `Checking delivery · server error` и уведомление «При отправке исправлено: N»).
 
-- **«Автоисправлять при отправке»** (`autoFixOnSend`, по умолчанию вкл);
-- **«Исправлять спорные места при отправке»** (`fixAmbiguous`, по умолчанию вкл);
-- **«Разрешать отправку с неисправленными ошибками»** (`allowSendWithErrors`, по умолчанию выкл — то есть
-  неисправленные ошибки не пропускаются).
+Пример включения автоисправления и запрета отправки с ошибками в `opencode.jsonc`:
+`"autoFixOnSend": true, "fixAmbiguous": true, "allowSendWithErrors": false`. Без этих строк (или с умолчаниями
+`false / false / true`) hook не вмешивается в отправку.
 
 Не трогаются hook'ом: слэш-команды, промпты длиннее 20 000 символов и промпты с вложениями/упоминаниями/скиллами
 (`agents`, `skills`, `files`) — чтобы не сбить смещения. Текст промпта не пишется в логи и на диск.
@@ -201,11 +203,11 @@ community-плагин, не связанный с командой OpenCode и 
 {
   "plugins": [
     {
-      "package": "opencode-prompt-fixer@0.4.0",
+      "package": "opencode-prompt-fixer@0.5.0",
       "options": {
-        "autoFixOnSend": true,
-        "fixAmbiguous": true,
-        "allowSendWithErrors": false,
+        "autoFixOnSend": false,
+        "fixAmbiguous": false,
+        "allowSendWithErrors": true,
         "preload": true,
         "customFixes": [],
         "dictionaries": []
@@ -215,9 +217,10 @@ community-плагин, не связанный с командой OpenCode и 
 }
 ```
 
-- `autoFixOnSend` (по умолчанию `true`) — автоисправлять находки в hook `prompt`.
-- `fixAmbiguous` (по умолчанию `true`) — вместе с уверенными исправлять и спорные находки при отправке.
-- `allowSendWithErrors` (по умолчанию `false`) — разрешить отправку, если после автоисправления находки остались.
+- `autoFixOnSend` (по умолчанию **`false`**) — автоисправлять находки в hook `prompt`; включайте осознанно (`true`).
+- `fixAmbiguous` (по умолчанию **`false`**) — вместе с уверенными исправлять и спорные находки при отправке.
+- `allowSendWithErrors` (по умолчанию **`true`**) — разрешать отправку, если находки остались; чтобы запретить
+  отправку с неисправленными ошибками, задайте `false` вместе с `autoFixOnSend: true`.
 - `preload` (по умолчанию `true`) — прогрев словаря через 4 с после загрузки плагина.
 - `customFixes` — массив `[{ "from": "виндовс", "to": "Windows" }]` для серверной стороны.
 - `dictionaries` — дополнительные модули (≤ 10): npm-пакеты (в т.ч. `npm install github:owner/repo` в проекте),
@@ -293,11 +296,11 @@ LibreOffice), `nspell` (MIT); сторонние словарные модули
 **Prompt Fixer** is an OpenCode V2 server plugin + OpenCode Desktop GUI plugin (contract 1.22, only the `server-rpc` capability) that proofreads the Russian prompt in the composer before sending.
 
 - **Windows-like Russian engine** (`src/core.mjs`, `src/dictionary.mjs`): bundled modern Hunspell dictionary `ru-spelling-dictionary@1.0.9` (575,484 entries, MPL-2.0 / CC-BY-SA-3.0) + 30k frequency list + built-in Russian IT/AI lexicon (`нейросеть`, `токенизация`, `эмбеддинг`, `валидация`, `колбэк`, `вебхук`, `пулреквест`, …), keyboard-aware edit distance, frequency reranking, `ё` variants, context boost, up to 8 candidates (`видет` → `видит`, `ведёт`, `ведет`, `видеть`); brand transliterations; `-тся/-ться`; hyphenated particles; wrong keyboard layout; glued/split words (a broken word produces one `word_join` finding); repeated words; spacing/punctuation; custom fixes. Protected regions (code, URLs, paths, mentions, slash commands, emails, file names, identifiers) are never touched.
-- **Auto-fix and fail-closed send:** `fixPromptForSend` runs up to two analyze→apply passes (`autoFixOnSend` and `fixAmbiguous` now default to `true`). If findings remain and `allowSendWithErrors` is `false` (default), the `prompt` hook throws and OpenCode does not admit the prompt to the model (CLI: `UnexpectedStatus: 500`, exit 1). The panel Settings tab has three switches (auto-fix on send, fix ambiguous on send, allow sending with unfixed errors); they are saved per project in `<project>/.opencode/prompt-fixer-config.json` and exposed via RPC `settings`.
+- **Auto-fix and fail-closed send are opt-in (since 0.5.0):** defaults are `autoFixOnSend: false`, `fixAmbiguous: false`, `allowSendWithErrors: true` — out of the box the plugin only checks and shows findings and never rewrites or blocks prompts on send. Enable «Автоисправлять при отправке» (and turn off «Разрешать отправку с неисправленными ошибками» if blocking is wanted) in the panel Settings tab or set the options in `opencode.jsonc` / the project config. When enabled, `fixPromptForSend` runs up to two analyze→apply passes, and if findings remain with `allowSendWithErrors: false` the `prompt` hook throws so OpenCode does not admit the prompt (CLI: `UnexpectedStatus: 500`, exit 1; Desktop: `Checking delivery · server error`).
 - **Dictionaries and third-party checks in the panel:** the Dictionary tab lists loaded modules (bundled base, project folders, npm/`github:`/paths, JS checks) with kind/source/words/errors and lets you add files (`.aff`+`.dic`, `.txt`, `.json`, `.mjs/.js/.cjs`), a data folder, or a module spec; data is copied to `.opencode/prompt-fixer-dictionaries/<name>/` or `.opencode/prompt-fixer-checkers/<name>.mjs` and registered; modules can be disabled/enabled/removed. KOI8-R and Windows-1251 dictionaries/lists are converted to UTF-8. A checker module exports `{ check(text) }` returning issues (`kind: external`); broken checkers are isolated. Details: `docs/DICTIONARIES.md`.
 - **AI prompt assistant:** the «ИИ» / «AI» tab (and «ИИ» / «AI» button in the composer bar) sends the current composer prompt + the user's request (free text or quick presets: fix errors and improve, make clearer, shorten, add requirements, what is wrong) to the composer's model through OpenCode `experimental.generate.text` (RPC `ai`), shows the answer and can replace the prompt with one click (undoable).
 - **Composer bar** (`composer.before`): status, Ask/Auto, Fix all, Review/Hide, AI, Panel; error card with up to 8 candidates, custom variant, undo/redo (30 steps). **Side panel** `Prompt Fixer` (470; tabs Check / History / Dictionary / AI / Settings) with save history, send-fix history, custom words/fixes, dictionaries/checks, AI assistant and settings.
-- **Server part** `u-prompt-fixer` (`src/index.ts`): RPC v3 `status`, `analyze`, `resolve`, `history`, `settings`, `dictionaries`, `ai`; `session.hook("prompt")` with fail-closed blocking and in-memory send history (≤ 20 per project). Options: `autoFixOnSend` (`true`), `fixAmbiguous` (`true`), `allowSendWithErrors` (`false`), `preload` (`true`), `customFixes`, `dictionaries`.
+- **Server part** `u-prompt-fixer` (`src/index.ts`): RPC v3 `status`, `analyze`, `resolve`, `history`, `settings`, `dictionaries`, `ai`; optional `session.hook("prompt")` (no-op by default; with `autoFixOnSend: true` fixes findings, with `allowSendWithErrors: false` blocks remaining ones) and in-memory send history (≤ 20 per project). Options: `autoFixOnSend` (`false`), `fixAmbiguous` (`false`), `allowSendWithErrors` (`true`), `preload` (`true`), `customFixes`, `dictionaries`.
 - **Privacy:** prompt text is never logged or written to disk; GUI edit history lives in window memory (≤ 30); hook send history lives in server memory (≤ 20 per project); AI `ai` sends up to 20,000 prompt chars + 4,000 request chars and Auto `resolve` sends up to 4,000 chars + candidates via OpenCode's `experimental.generate.text`; project files written only on explicit user actions contain flags/specs/copied dictionary files, no prompt text. No network calls, no child processes, no `eval` in plugin code. Auto-discovered dictionary folders are data-only; explicit JS modules are trusted code like any npm dependency.
 - **Install:** npm `opencode-prompt-fixer@0.4.0` is published (`latest` = 0.4.0): `opencode plugin add opencode-prompt-fixer@0.4.0`; or `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.4.0`; or clone + `npm install` + `scripts/install.ps1` / `scripts/install.sh` (copies `data/` including the bundled dictionary), or a local path in `plugins`. Verified: `opencode plugin list` → `u-prompt-fixer 0.4.0 opencode-prompt-fixer@0.4.0`, `opencode plugin check` → current; the npm-cached copy loads and blocks an ambiguous prompt in `opencode run --standalone`. Approve the GUI part in Desktop when asked; reload the Desktop window after updating.
 - **Tests:** `npm test` — 52/52 pass (32 engine + 20 GUI mock-host/manifest/RPC v3/static checks). Live OpenCode 2.6.6 check of 0.4.0: local path and npm-installed `opencode-prompt-fixer@0.4.0` (`opencode plugin list`/`check` current; npm cache path loads, blocks an ambiguous prompt with `UnexpectedStatus: 500` in `opencode run --standalone`); `status` 0.4.0/rpcVersion 3/575484 words; `analyze` modern typos; `settings` persisted; `dictionaries addPaths`/`disable`/`enable`; `ai` answered; `opencode run --standalone` blocked with `UnexpectedStatus: 500` when ambiguous errors remained, delivered corrected prompt with `fixAmbiguous: true`, and passed with `allowSendWithErrors: true`. Desktop 2.6.6 visual check — PASS (see Russian section), including the live blocked-send screen (`Checking delivery · server error`, notice `При отправке исправлено: 80`, hook blocks with remaining issues under npm-cached 0.4.0; settings switches toggled via UI/RPC and restored).

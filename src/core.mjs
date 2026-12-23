@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.4.0"
+export const VERSION = "0.5.0"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 
@@ -1247,8 +1247,8 @@ export function applyIssues(text, issues, options = {}) {
 export function fixPromptForSend(text, analyzeFn, options = {}) {
   const source = String(text == null ? "" : text)
   if (typeof analyzeFn !== "function") return { text: source, applied: 0, changes: [], remaining: 0, issues: [] }
-  const autoFix = options.autoFix !== false
-  const includeAmbiguous = options.includeAmbiguous !== false
+  const autoFix = options.autoFix === true
+  const includeAmbiguous = options.includeAmbiguous === true
   const maxPasses = Number.isFinite(Number(options.maxPasses)) ? Math.max(1, Math.min(3, Math.floor(Number(options.maxPasses)))) : 2
   const maxIssues = Number.isFinite(Number(options.maxIssues)) ? Math.max(1, Math.floor(Number(options.maxIssues))) : 80
   let cur = source

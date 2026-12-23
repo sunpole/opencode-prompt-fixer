@@ -141,7 +141,9 @@ export default Plugin.define({
     const projectDirectory = ctx.location && typeof ctx.location.directory === "string" ? ctx.location.directory : ""
 
     // Настройки отправки: options из opencode.jsonc, поверх них — файл проекта .opencode/prompt-fixer-config.json.
-    // По умолчанию: автоисправление вкл (включая спорные места), отправка с оставшимися ошибками запрещена.
+    // По умолчанию плагин только проверяет и показывает находки, но НЕ меняет и НЕ блокирует отправку:
+    // autoFixOnSend=false, fixAmbiguous=false, allowSendWithErrors=true. Автоисправление и запрет отправки
+    // с ошибками включаются осознанно в настройках (панель «Настройки» или opencode.jsonc / конфиг проекта).
     let projectConfig = { dictionaries: [], disabledDictionaries: [] }
     try {
       projectConfig = await readProjectConfig(projectDirectory)
@@ -149,10 +151,10 @@ export default Plugin.define({
       /* ignore */
     }
     const runtime = {
-      autoFixOnSend: typeof projectConfig.autoFixOnSend === "boolean" ? projectConfig.autoFixOnSend : options.autoFixOnSend !== false,
-      fixAmbiguous: typeof projectConfig.fixAmbiguous === "boolean" ? projectConfig.fixAmbiguous : options.fixAmbiguous !== false,
+      autoFixOnSend: typeof projectConfig.autoFixOnSend === "boolean" ? projectConfig.autoFixOnSend : options.autoFixOnSend === true,
+      fixAmbiguous: typeof projectConfig.fixAmbiguous === "boolean" ? projectConfig.fixAmbiguous : options.fixAmbiguous === true,
       allowSendWithErrors:
-        typeof projectConfig.allowSendWithErrors === "boolean" ? projectConfig.allowSendWithErrors : options.allowSendWithErrors === true,
+        typeof projectConfig.allowSendWithErrors === "boolean" ? projectConfig.allowSendWithErrors : options.allowSendWithErrors !== false,
     }
 
     // История автоисправлений hook при отправке — только в памяти сервера (не пишется на диск и в лог).

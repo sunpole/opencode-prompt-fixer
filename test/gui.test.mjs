@@ -65,7 +65,7 @@ function createHarness() {
   const workspaceCalls = []
   let pickFilesResult = null
   let pickFolderResult = null
-  const srvSettings = { autoFixOnSend: true, fixAmbiguous: true, allowSendWithErrors: false }
+  const srvSettings = { autoFixOnSend: false, fixAmbiguous: false, allowSendWithErrors: true }
   const dictModules = [
     {
       id: "ru-spelling-dictionary@1.0.9",
@@ -182,7 +182,7 @@ function createHarness() {
                 json: {
                   output: {
                     ok: true,
-                    version: "0.4.0-test",
+                    version: "0.5.0-test",
                     rpcVersion: RPC_VERSION,
                     dictionaryLoaded: true,
                     dictionary: buildDictionary(),
@@ -709,14 +709,15 @@ test("GUI: панель — подробности проверки, слова�
     await h.settle(30)
     panel = h.renderPanel()
     text = h.textOf(panel)
-    assert.ok(text.includes("v0.4.0-test"), "версия сервера в панели: " + text)
+    assert.ok(text.includes("v0.5.0-test"), "версия сервера в панели: " + text)
     assert.ok(text.includes("575484"), "словарь загружен: " + text)
 
     // вкладка «Настройки»
     panel = h.panelTab("settings")
     text = h.textOf(panel)
     assert.ok(text.includes("Проверять текст в поле ввода"))
-    assert.ok(text.includes("автоисправление при отправке — вкл"))
+    assert.ok(text.includes("автоисправление при отправке — выкл"))
+    assert.ok(text.includes("отправка с ошибками — вкл"))
     const sw = h.byKey(panel, "pfp:set-enabled")
     assert.ok(sw && sw.props.checked === true)
     sw.props.onChange({ checked: false })
@@ -979,29 +980,30 @@ test("GUI: переключатели отправки — автоисправ�
     const amb = h.byKey(panel, "pfp:set-fixambiguous")
     const allow = h.byKey(panel, "pfp:set-allow-errors")
     assert.ok(auto && amb && allow, "три переключателя отправки в настройках")
-    assert.equal(auto.props.checked, true)
-    assert.equal(amb.props.checked, true)
-    assert.equal(allow.props.checked, false, "по умолчанию отправка с ошибками запрещена")
-    assert.ok(h.textOf(panel).includes("автоисправление при отправке — вкл"), h.textOf(panel))
-    assert.ok(h.textOf(panel).includes("отправка с ошибками — выкл"), h.textOf(panel))
+    assert.equal(auto.props.checked, false, "по умолчанию автоисправление выключено")
+    assert.equal(amb.props.checked, false, "по умолчанию спорные при отправке не исправляются")
+    assert.equal(allow.props.checked, true, "по умолчанию отправка с ошибками разрешена (не блокируем)")
+    assert.ok(h.textOf(panel).includes("автоисправление при отправке — выкл"), h.textOf(panel))
+    assert.ok(h.textOf(panel).includes("отправка с ошибками — вкл"), h.textOf(panel))
 
-    allow.props.onChange({ checked: true })
+    auto.props.onChange({ checked: true })
     await h.settle(35)
     let call = h.rpcLog.filter((c) => c.method === "settings").pop()
     assert.ok(call, "RPC settings вызван")
-    assert.deepEqual(call.input, { allowSendWithErrors: true })
+    assert.deepEqual(call.input, { autoFixOnSend: true })
     panel = h.renderPanel()
-    assert.equal(h.byKey(panel, "pfp:set-allow-errors").props.checked, true, "состояние из ответа сервера")
-    assert.ok(h.textOf(panel).includes("отправка с ошибками — вкл"), h.textOf(panel))
-    assert.equal(h.srvSettings.allowSendWithErrors, true)
+    assert.equal(h.byKey(panel, "pfp:set-autofix").props.checked, true, "состояние из ответа сервера")
+    assert.ok(h.textOf(panel).includes("автоисправление при отправке — вкл"), h.textOf(panel))
+    assert.equal(h.srvSettings.autoFixOnSend, true)
 
-    h.byKey(panel, "pfp:set-autofix").props.onChange({ checked: false })
+    h.byKey(panel, "pfp:set-allow-errors").props.onChange({ checked: false })
     await h.settle(35)
     call = h.rpcLog.filter((c) => c.method === "settings").pop()
-    assert.deepEqual(call.input, { autoFixOnSend: false })
+    assert.deepEqual(call.input, { allowSendWithErrors: false })
     panel = h.renderPanel()
-    assert.equal(h.byKey(panel, "pfp:set-autofix").props.checked, false)
-    assert.ok(h.textOf(panel).includes("автоисправление при отправке — выкл"), h.textOf(panel))
+    assert.equal(h.byKey(panel, "pfp:set-allow-errors").props.checked, false)
+    assert.ok(h.textOf(panel).includes("отправка с ошибками — выкл"), h.textOf(panel))
+    assert.equal(h.srvSettings.allowSendWithErrors, false)
   } finally {
     h.restore()
   }

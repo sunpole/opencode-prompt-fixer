@@ -27,9 +27,9 @@ const DEFAULT_SETTINGS = {
   customWords: [],
   customFixes: [],
   showBar: true,
-  autoFixOnSend: true,
-  fixAmbiguous: true,
-  allowSendWithErrors: false,
+  autoFixOnSend: false,
+  fixAmbiguous: false,
+  allowSendWithErrors: true,
 };
 
 module.exports = plugin.defineWindow((ctx) => {
@@ -144,9 +144,9 @@ module.exports = plugin.defineWindow((ctx) => {
       customWords: words,
       customFixes: fixes,
       showBar: s.showBar !== false,
-      autoFixOnSend: s.autoFixOnSend !== false,
-      fixAmbiguous: s.fixAmbiguous !== false,
-      allowSendWithErrors: s.allowSendWithErrors === true,
+      autoFixOnSend: s.autoFixOnSend === true,
+      fixAmbiguous: s.fixAmbiguous === true,
+      allowSendWithErrors: s.allowSendWithErrors !== false,
     };
   }
 

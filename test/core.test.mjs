@@ -446,6 +446,12 @@ test("fixPromptForSend: автоисправление за проходы, сп
   assert.equal(off.text, text)
   assert.equal(off.applied, 0)
   assert.ok(off.remaining >= 3)
+
+  // по умолчанию (без явных флагов) ничего не меняем — только сообщаем остаток
+  const def = fixPromptForSend(text, analyzeFn, {})
+  assert.equal(def.text, text)
+  assert.equal(def.applied, 0)
+  assert.ok(def.remaining >= 3)
 })
 
 test("сторонние проверки (checker-модуль): свои находки, защита от мусора и падений", async () => {
