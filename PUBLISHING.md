@@ -124,7 +124,10 @@ Release tags must be `v<version>` and match `package.json` (`version`).
       tabs Проверка/История/Словарь/ИИ/Настройки; Dictionary shows `hunspell · bundled · 575484`
       (`ru-spelling-dictionary@1.0.9`) + add-files/folder/module controls; AI preset «Что не так с промптом?» answered,
       «Заменить промпт» replaced the draft and «Вернуть как было» restored it; Settings send switches show ON/ON/OFF.
-      Desktop blocked-send error screen itself not triggered (hook block verified in CLI `opencode run --standalone`).
+      Desktop blocked-send error screen verified live on 23.12.2026 with npm-cached 0.4.0 and project config
+      `autoFixOnSend:true, fixAmbiguous:true, allowSendWithErrors:false`: toast/notice «При отправке исправлено: 80»,
+      timeline `Checking delivery · server error`, log `Prompt Fixer: 80 issue(s) remain after auto-fix`; settings
+      switches toggled via UI (RPC `settings`) and restored afterwards; test tabs closed.
 - [x] Commit/push `feat/0.4.0-smart-send` → `main`, tag `v0.4.0`, GitHub Release, `npm publish --access public` (2FA):
       done 2026-12-23; npm `opencode-prompt-fixer@0.4.0` (`latest` = 0.4.0), shasum `b1aff68d0c65b3813ce44d0f0532b835f7b8e521`;
       `opencode plugin list` → `u-prompt-fixer 0.4.0 opencode-prompt-fixer@0.4.0`, `plugin check` → current.
