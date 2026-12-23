@@ -106,10 +106,12 @@ Release tags must be `v<version>` and match `package.json` (`version`).
 
 ## Open checks (still relevant for validation claims)
 
-- [ ] Visual confirmation in OpenCode Desktop 2.6.6+ (0.4.0): reload the window; check the new «ИИ» tab and «ИИ» button
-      (request, presets, answer, «Заменить промпт», undo), the Dictionary tab (add files/folder/module, disable/enable),
-      send switches in Settings, the modern dictionary numbers in status, and the blocked-send state when errors remain
-      and «Разрешать отправку с неисправленными ошибками» is off.
+- [x] Visual confirmation in OpenCode Desktop 2.6.6 (0.4.0, 23.12.2026): live window hot-reloaded local 0.4.0; permission
+      «Включить плагин Prompt Fixer?» approved; bar `ИИ`/`Панель` + `Найдено ошибок: 2`; error card/list/undo; panel
+      tabs Проверка/История/Словарь/ИИ/Настройки; Dictionary shows `hunspell · bundled · 575484`
+      (`ru-spelling-dictionary@1.0.9`) + add-files/folder/module controls; AI preset «Что не так с промптом?» answered,
+      «Заменить промпт» replaced the draft and «Вернуть как было» restored it; Settings send switches show ON/ON/OFF.
+      Desktop blocked-send error screen itself not triggered (hook block verified in CLI `opencode run --standalone`).
 - [ ] Commit/push `feat/0.4.0-smart-send` → `main`, tag `v0.4.0`, GitHub Release, `npm publish --access public` (2FA),
       `npm pack --dry-run` size check for 0.4.0; update this section after publication.
 - [ ] Visual confirmation in OpenCode Desktop 2.6.6+ (0.3.0): reload the window; check the custom variant field accepts
