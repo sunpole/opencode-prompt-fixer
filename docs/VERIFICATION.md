@@ -1,10 +1,35 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.5.0)
+# Verification record — Prompt Fixer (0.1.0 → 0.6.0)
 
 Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode 2.6.6, OpenCode Desktop 2.6.6. Latest plugin
-version **0.5.0** — published to npm (`opencode-prompt-fixer@0.5.0`, `latest` = 0.5.0) and GitHub (`main` `e27c78b`,
-tag/release `v0.5.0`). Previous version: 0.4.0 (published earlier 2026-12-23); 0.3.0 and earlier checks kept below.
+version **0.6.0** — published to npm (`opencode-prompt-fixer@0.6.0`, `latest` = 0.6.0) and GitHub (`main` `bbfaa5a`,
+tag/release `v0.6.0`). Previous versions: 0.5.0, 0.4.0 (2026-12-23); earlier checks kept below.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.6.0 — strict Russian dictionary, fused phrases/context, optional ru-extended
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **53/53** (33 engine + 20 GUI mock-host/manifest/RPC v3/static guard); `version:check` OK 0.6.0 |
+| Strict dictionary | PASS | base `dictionary-ru@3` (146,269 entries, BSD-3-Clause) + 274 curated modern words + frequency list; `лась` and `сино` flagged (`сино` candidates include `сено`), `лиса`/`сено` clean; modern phrase (`нейросеть токенизация эмбеддинг кэширование валидация рефакторинг бэкенд фронтенд фреймворк колбэк вебхук пулреквест`) 0 issues; `нейросет` candidates include `нейросеть`/`нейросети`. |
+| Fused phrases / context | PASS | `незнаю → не знаю`, `немогу → не могу`, `врятли → вряд ли`, `наврятли → навряд ли`, `попрежнему → по-прежнему`, `вообщем → в общем` (ambiguous, candidate `вообще`), `помоему → по-моему`; `они пишкт → пишут`, `он пишкт → пишет`; `я незнаю куда идти` gives `fused_phrase` + comma finding. |
+| Optional extended module | PASS (code) | `ru-extended` / `builtin:ru-extended` resolves to `data/ru-dict` and loads as Hunspell module when configured; not loaded by default; data remains bundled. |
+| `npm pack --dry-run` | PASS | 30 files, 3,470,647 B packed / 13,963,257 B unpacked (`version 0.6.0`, dry-run before final README edit). |
+| npm publish `opencode-prompt-fixer@0.6.0` | PASS | web-auth/OTP interactive publish 2026-12-23 11:34Z; registry `latest` = 0.6.0; 30 files, unpackedSize 13,963,989, shasum `1efbe3017eb84fa73ea682aa3cd9f61db308d3c8`, integrity `sha512-MaRaMIXwHP4Geggaa3LTma61A+zjTtDQSIDtBcukTVDfXXJezjNRgALf4hhqCQrUWn6q+WfXrFo1XEPVBVo1QQ==` (async processing ~5 min). |
+| Active profile install | PASS | global `opencode.jsonc` → `"opencode-prompt-fixer@0.6.0"`; `opencode plugin list` → `u-prompt-fixer 0.6.0 opencode-prompt-fixer@0.6.0`; `opencode plugin check` → `u-prompt-fixer 0.6.0 (current)`. |
+| GitHub release `v0.6.0` | PASS | commit `bbfaa5a` on `main` pushed, annotated tag `v0.6.0` pushed, release created: `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.6.0`. |
+| Desktop 0.6.0 visual recheck | UNKNOWN | dictionary/rule/default changes only; GUI structure unchanged since 0.4.0 visual PASS; user can verify `лась`/`сино` findings in the composer after Desktop reload. |
+
+### 0.6.0 open-source research (GitHub)
+
+- **dictionary-ru / LibreOffice dictionaries (BSD-3-Clause)** — now the strict base (`dictionary-ru@3`, 146,269 entries).
+- **Goudron/ru-spelling-dictionary v1.0.9 (MPL-2.0 / CC-BY-SA-3.0, OpenCorpora)** — bundled `data/ru-dict`, opt-in `ru-extended` module (not default).
+- **xa9e/orthos (AGPL-3.0, Rust CLI)** — code not embedded (license + no-process policy); fused-phrase and number-context ideas reimplemented in `src/core.mjs` (no code copied).
+- **DimaKorshikov/rulemma (MIT + CC-BY-SA-3.0 data)** — reviewed as future morphology/agreement module; not bundled in 0.6.0.
+- **KaiErikNiermann/rusty-lang-tool (Apache-2.0/MIT code, LGPL-2.1 LanguageTool data)** and **LanguageTool (LGPL-2.1)** — require WASM/Java/process or are WIP; can be wrapped as user checker modules, not bundled.
+- **quadripartite/RussianWordlist** — no license file, not bundled.
+- **Harper** — English only.
+- Details table in `docs/DICTIONARIES.md`, credits in `CREDITS.md`.
 
 ## 0.5.0 — opt-in auto-fix and blocking defaults
 

@@ -2,17 +2,21 @@
 
 ## Current state (2026-12-23)
 
-- **0.5.0 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.5.0` — `latest` = 0.5.0 (web-auth/OTP publish 11:05Z;
-  30 files, 3.5 MB packed / 13,942,296 B unpacked, shasum `b646e358d0674fb4c5136d0b2bb46e60070fcd2f`, integrity
-  `sha512-9K3OyTqSkgGBQT295hKUWV6XByrnRcIq/HUOIcT56Ovuwg3PcHB7VgdPZjTMDlWFrv0Mu7xZBpN0+nFLgE7/lA==`); GitHub `main` =
-  `e27c78b`, annotated tag `v0.5.0` pushed, Release `v0.5.0` created
-  (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.5.0`). Active profile switched to
-  `"opencode-prompt-fixer@0.5.0"`; `opencode plugin list` → `u-prompt-fixer 0.5.0 opencode-prompt-fixer@0.5.0`,
-  `opencode plugin check` → current. **New defaults:** `autoFixOnSend: false`, `fixAmbiguous: false`,
-  `allowSendWithErrors: true` — plugin only checks/shows findings unless user enables auto-fix/blocking in settings.
-  `npm test` 52/52 PASS; live server status 0.5.0 `version=0.5.0, rpcVersion=3, autoFixOnSend=false, fixAmbiguous=false,
-  allowSendWithErrors=true`.
-- **0.4.0 (previous, 2026-12-23):** npm `opencode-prompt-fixer@0.4.0` (now superseded by 0.5.0); GitHub tag/release
+- **0.6.0 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.6.0` — `latest` = 0.6.0 (web-auth/OTP publish 11:34Z;
+  30 files, 3.5 MB packed / 13,963,989 B unpacked, shasum `1efbe3017eb84fa73ea682aa3cd9f61db308d3c8`, integrity
+  `sha512-MaRaMIXwHP4Geggaa3LTma61A+zjTtDQSIDtBcukTVDfXXJezjNRgALf4hhqCQrUWn6q+WfXrFo1XEPVBVo1QQ==`); GitHub `main` =
+  `bbfaa5a`, annotated tag `v0.6.0` pushed, Release `v0.6.0` created
+  (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.6.0`). Active profile switched to
+  `"opencode-prompt-fixer@0.6.0"`; `opencode plugin list` → `u-prompt-fixer 0.6.0 opencode-prompt-fixer@0.6.0`,
+  `opencode plugin check` → current. **Strict dictionary:** base `dictionary-ru@3` (146,269 entries) + 274 curated
+  modern words + frequency list; `лась`/`сино` flagged, `лиса`/`сено` valid; extended 575k dictionary is opt-in module
+  `ru-extended` / `builtin:ru-extended`; new rules `fused_phrase` (`незнаю → не знаю`, `врятли → вряд ли`,
+  `попрежнему → по-прежнему`, `вообщем → в общем`) and number-context (`они пишкт → пишут`, `он пишкт → пишет`);
+  `npm test` **53/53 PASS**. Open-source review in `docs/DICTIONARIES.md` / `CREDITS.md` (Orthos ideas, rulemma,
+  rusty-lang-tool, LanguageTool, RussianWordlist, Goudron optional).
+- **0.5.0 (previous, 2026-12-23):** npm `0.5.0` (superseded), opt-in defaults `autoFixOnSend:false`,
+  `fixAmbiguous:false`, `allowSendWithErrors:true`; GitHub tag/release `v0.5.0`.
+- **0.4.0 (previous, 2026-12-23):** npm `opencode-prompt-fixer@0.4.0` (now superseded by 0.6.0); GitHub tag/release
   `v0.4.0`; shasum `b1aff68d0c65b3813ce44d0f0532b835f7b8e521`.
 
 ## Previous published state (0.3.0, 2026-12-22)

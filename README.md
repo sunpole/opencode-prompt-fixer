@@ -10,8 +10,8 @@ panel (including optional extended `ru-extended` Hunspell dictionary); and an AI
 text in the composer.**
 
 Статус: **0.6.0 опубликован** — npm `opencode-prompt-fixer@0.6.0` (`latest` = 0.6.0, 30 файлов, 3.5 МБ packed /
-13 963 257 Б unpacked, shasum `c2a860cf8f2b5b5c2f303cb2982b1b08f67403b8`, integrity
-`sha512-Rnx/36yqgMWersNLGQigZ9TmSKiuzOO1hZAS4/xhk7VKnRxSAaKmNVX998lyAzRzN/g6gCGAZm8WS9lSGVGA/Q==`),
+13 963 989 Б unpacked, shasum `1efbe3017eb84fa73ea682aa3cd9f61db308d3c8`, integrity
+`sha512-MaRaMIXwHP4Geggaa3LTma61A+zjTtDQSIDtBcukTVDfXXJezjNRgALf4hhqCQrUWn6q+WfXrFo1XEPVBVo1QQ==`),
 GitHub `main` + тег/релиз `v0.6.0`.
 **Главное в 0.6.0:** строгая русская орфография — база `dictionary-ru@3` (146 269 статей) + курируемая современная
 ИТ-лексика (274 формы) + частоты, поэтому ловятся `лась` и `сино` (а `лиса`/`сено` остаются нормой); расширенный
