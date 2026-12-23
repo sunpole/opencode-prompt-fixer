@@ -8,6 +8,7 @@ All notable changes to `opencode-prompt-fixer` are recorded here.
 - `fixPromptForSend` also respects conservative defaults (`autoFix`/`includeAmbiguous` apply only when explicitly `true`); the server `prompt` hook returns early when auto-fix is off and sending with errors is allowed.
 - GUI `Store` defaults and server status fallbacks updated to `false / false / true`; tests updated (switch test now starts `выкл / выкл / вкл`, toggles to `вкл / выкл` and back; panel settings text expects defaults `выкл / вкл`).
 - Version bump to `0.5.0`; README/SECURITY/VERIFICATION/PUBLISHING/CONTINUE_HERE describe opt-in defaults and the new switch instructions. No new dependencies.
+- **Published (2026-12-23):** npm `opencode-prompt-fixer@0.5.0` — `latest` = 0.5.0; 30 files, 3.5 MB packed / 13,942,296 B unpacked, shasum `b646e358d0674fb4c5136d0b2bb46e60070fcd2f`, integrity `sha512-9K3OyTqSkgGBQT295hKUWV6XByrnRcIq/HUOIcT56Ovuwg3PcHB7VgdPZjTMDlWFrv0Mu7xZBpN0+nFLgE7/lA==`; GitHub `main` = `e27c78b`, tag/release `v0.5.0`. Active profile: `opencode plugin list` → `u-prompt-fixer 0.5.0 opencode-prompt-fixer@0.5.0`, `opencode plugin check` → current. Live server 2.6.6 status: `version 0.5.0, rpcVersion 3, autoFixOnSend false, fixAmbiguous false, allowSendWithErrors true`.
 
 ## 0.4.0 - 2026-12-23
 

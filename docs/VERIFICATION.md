@@ -1,10 +1,29 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.4.0)
+# Verification record — Prompt Fixer (0.1.0 → 0.5.0)
 
-Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode 2.6.6, OpenCode Desktop 2.6.6. Plugin version
-**0.4.0** — published to npm (`opencode-prompt-fixer@0.4.0`, `latest` = 0.4.0) and GitHub (`main` `8c92d90`, tag/release
-`v0.4.0`); earlier published version: 0.3.0 (`v0.3.0`). Earlier 0.1.x–0.3.0 checks are kept below for history.
+Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode 2.6.6, OpenCode Desktop 2.6.6. Latest plugin
+version **0.5.0** — published to npm (`opencode-prompt-fixer@0.5.0`, `latest` = 0.5.0) and GitHub (`main` `e27c78b`,
+tag/release `v0.5.0`). Previous version: 0.4.0 (published earlier 2026-12-23); 0.3.0 and earlier checks kept below.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.5.0 — opt-in auto-fix and blocking defaults
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **52/52** (32 engine + 20 GUI mock-host/manifest/RPC v3/static guard); `version:check` OK 0.5.0 |
+| Defaults in code | PASS | `src/index.ts` runtime defaults `autoFixOnSend=false`, `fixAmbiguous=false`, `allowSendWithErrors=true` (options and project config override); `fixPromptForSend` defaults `autoFix=false`, `includeAmbiguous=false`; GUI `DEFAULT_SETTINGS`/`readSettings` same; test `fixPromptForSend({})` keeps text unchanged with `remaining >= 3`; GUI switch test starts `выкл / выкл / вкл` and toggles. |
+| Live server defaults (OpenCode 2.6.6, local path 0.5.0, isolated `XDG_CONFIG_HOME`, port 28950) | PASS | `status` → `version 0.5.0, rpcVersion 3, autoFixOnSend=false, fixAmbiguous=false, allowSendWithErrors=true`; server log `[prompt-fixer] v0.5.0 loaded · autoFixOnSend=false · fixAmbiguous=false · allowSendWithErrors=true · rpc=u-prompt-fixer`; test server stopped. |
+| `npm pack --dry-run` | PASS | 30 files, packed 3,463,633 B, unpacked 13,942,296 B (`version 0.5.0`). |
+| npm publish `opencode-prompt-fixer@0.5.0` | PASS | web-auth/OTP interactive publish 2026-12-23 11:05Z; registry `latest` = 0.5.0; `npm view` / registry: 30 files, unpackedSize 13,942,296, shasum `b646e358d0674fb4c5136d0b2bb46e60070fcd2f`, integrity `sha512-9K3OyTqSkgGBQT295hKUWV6XByrnRcIq/HUOIcT56Ovuwg3PcHB7VgdPZjTMDlWFrv0Mu7xZBpN0+nFLgE7/lA==` (async processing ~2 min). |
+| Active profile install | PASS | global `opencode.jsonc` → `"opencode-prompt-fixer@0.5.0"`; `opencode plugin list` → `u-prompt-fixer 0.5.0 opencode-prompt-fixer@0.5.0`; `opencode plugin check` → `u-prompt-fixer 0.5.0 (current)`. |
+| GitHub release `v0.5.0` | PASS | commit `e27c78b` on `main` pushed, annotated tag `v0.5.0` pushed, release created: `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.5.0`. |
+| Desktop 0.5.0 visual recheck | UNKNOWN | Code/GUI defaults changed only; live Desktop check was performed on 0.4.0 before this change; after npm switch Desktop hot-reloads 0.5.0 (user can confirm switches now show `выкл / выкл / вкл`). |
+
+### 0.5.0 notes
+
+- Why: owner asked that defaults be non-intrusive — the plugin should only check and show findings unless the user consciously enables auto-fix/blocking in settings or reads the instructions (`autoFixOnSend: false`, `fixAmbiguous: false`, `allowSendWithErrors: true`).
+- Docs updated: README (RU+EN) auto-fix section and options defaults, SECURITY surface (0.5.0 defaults), CHANGELOG 0.5.0, PUBLISHING, CONTINUE_HERE. Existing 0.4.0 feature checks remain valid when the corresponding options are enabled (e.g. `autoFixOnSend:true, fixAmbiguous:true, allowSendWithErrors:false` blocks as before; verified live on 0.4.0 code with same logic).
+- Deletion of temp files/backup and local branch was stopped by owner's «Остановиться»; later owner approved items 4/5, second warning/confirmation still pending at the time of this record.
 
 ## 0.4.0 — modern dictionary, fail-closed send, dictionaries GUI, AI assistant
 

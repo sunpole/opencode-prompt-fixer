@@ -2,30 +2,18 @@
 
 ## Current state (2026-12-23)
 
-- **0.4.0 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.4.0` — `latest` = 0.4.0 (owners' web-auth/OTP publish at
-  10:18Z; async processing confirmed by `npm view`); 30 files, 3.5 MB packed / 13,934,565 B unpacked, shasum
-  `b1aff68d0c65b3813ce44d0f0532b835f7b8e521`, integrity
-  `sha512-RtYUW8WRmyPstLxTTCw4jRhsTT8Q8MrSJqmuk9Rdhtd6lh9m8U6rr9mQSyX1hRZ+Tce8VL3BaLFYNsbSHkWvUQ==`.
-  GitHub `main` has 0.4.0 commits (`389f4bd` feature, `8c92d90` Desktop verification docs), annotated tag `v0.4.0` pushed,
-  GitHub Release `v0.4.0` created (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.4.0`). Active profile:
-  `opencode plugin add opencode-prompt-fixer@0.4.0` → `plugin list` shows
-  `u-prompt-fixer 0.4.0 opencode-prompt-fixer@0.4.0`, `plugin check` → current; npm-cached copy loaded in
-  `opencode run --standalone` (log entrypoint `.../.cache/opencode/npm/opencode-prompt-fixer@0.4.0/...`) and blocked an
-  ambiguous prompt with `UnexpectedStatus: 500` as configured. Live Desktop 2.6.6 GUI check of 0.4.0 (local path before
-  npm switch) PASS: permission dialog, bar `ИИ`/`Панель` + findings, card/list/undo, panel tabs Словарь/ИИ/Настройки,
-  `hunspell · bundled · 575484` (`ru-spelling-dictionary@1.0.9`), AI preset answer + «Заменить промпт» + «Вернуть как
-  было», send switches `вкл/вкл/выкл`. Global `opencode.jsonc` now uses npm entry `opencode-prompt-fixer@0.4.0`; backup
-  of the pre-0.4.0 config is `F:\SYSTEM_DATA_WIN11\Temp\opencode\opencode.jsonc.bak-20261223-before-040` (restore via
-  Корзина or leave per owner).
-- **0.4.0 features:** modern bundled dictionary + built-in IT/AI lexicon, `fixPromptForSend` two-pass auto-fix with
-  `autoFixOnSend: true`, `fixAmbiguous: true` defaults, `allowSendWithErrors: false` (hook throws when remaining errors),
-  project config `.opencode/prompt-fixer-config.json`, panel switches for send settings, Dictionary tab with adding
-  files/folders/modules/checkers + disable/enable/remove, RPC v3 (`settings`, `dictionaries`, `ai`), AI prompt assistant
-  tab/button, checker modules (`check(text)`), KOI8-R/Windows-1251 conversion, fixed corrupted EN locale strings.
-- **0.4.0 open items:** visual check of the blocked-send error screen inside Desktop itself was not triggered (hook block
-  verified in CLI/server); npm login token was re-authenticated via `npm login --auth-type=web` before publishing
-  (old `.npmrc` token returned 401/404); temp test folders under `F:\SYSTEM_DATA_WIN11\Temp\opencode` left per deletion
-  protocol.
+- **0.5.0 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.5.0` — `latest` = 0.5.0 (web-auth/OTP publish 11:05Z;
+  30 files, 3.5 MB packed / 13,942,296 B unpacked, shasum `b646e358d0674fb4c5136d0b2bb46e60070fcd2f`, integrity
+  `sha512-9K3OyTqSkgGBQT295hKUWV6XByrnRcIq/HUOIcT56Ovuwg3PcHB7VgdPZjTMDlWFrv0Mu7xZBpN0+nFLgE7/lA==`); GitHub `main` =
+  `e27c78b`, annotated tag `v0.5.0` pushed, Release `v0.5.0` created
+  (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.5.0`). Active profile switched to
+  `"opencode-prompt-fixer@0.5.0"`; `opencode plugin list` → `u-prompt-fixer 0.5.0 opencode-prompt-fixer@0.5.0`,
+  `opencode plugin check` → current. **New defaults:** `autoFixOnSend: false`, `fixAmbiguous: false`,
+  `allowSendWithErrors: true` — plugin only checks/shows findings unless user enables auto-fix/blocking in settings.
+  `npm test` 52/52 PASS; live server status 0.5.0 `version=0.5.0, rpcVersion=3, autoFixOnSend=false, fixAmbiguous=false,
+  allowSendWithErrors=true`.
+- **0.4.0 (previous, 2026-12-23):** npm `opencode-prompt-fixer@0.4.0` (now superseded by 0.5.0); GitHub tag/release
+  `v0.4.0`; shasum `b1aff68d0c65b3813ce44d0f0532b835f7b8e521`.
 
 ## Previous published state (0.3.0, 2026-12-22)
 
