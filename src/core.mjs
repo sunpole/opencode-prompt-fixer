@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.3.0"
+export const VERSION = "0.4.0"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 
@@ -120,6 +120,66 @@ export const DEFAULT_WORDS = [
   "рефакторинге",
   "рефакторить",
   "отрефакторить",
+  // Современная лексика (ИТ, ИИ, разработка), которой часто нет в классических словарях.
+  "нейросеть",
+  "нейросети",
+  "нейросетей",
+  "нейросетям",
+  "нейросетями",
+  "нейросетях",
+  "нейросетью",
+  "эмбеддинг",
+  "эмбеддинга",
+  "эмбеддингу",
+  "эмбеддингом",
+  "эмбеддинги",
+  "эмбеддингов",
+  "токенизация",
+  "токенизации",
+  "токенизацию",
+  "токенизацией",
+  "кэширование",
+  "кэширования",
+  "кэшированию",
+  "кэшированием",
+  "валидация",
+  "валидации",
+  "валидацию",
+  "валидацией",
+  "верификация",
+  "верификации",
+  "верификацию",
+  "верификацией",
+  "колбэк",
+  "колбэка",
+  "колбэку",
+  "колбэком",
+  "колбэки",
+  "колбэков",
+  "вебхук",
+  "вебхука",
+  "вебхуку",
+  "вебхуком",
+  "вебхуки",
+  "вебхуков",
+  "пулреквест",
+  "пулреквеста",
+  "пулреквесту",
+  "пулреквестом",
+  "пулреквесты",
+  "пулреквестов",
+  "финализатор",
+  "финализатора",
+  "финализатору",
+  "финализатором",
+  "финализаторы",
+  "финализаторов",
+  "корутина",
+  "корутины",
+  "корутине",
+  "корутину",
+  "корутиной",
+  "корутин",
 ]
 
 // Транслит распространённых названий/брендов: подсказываем каноническое написание.
@@ -491,7 +551,10 @@ function computeCyrillicCandidates(spell, lower, freq, prevLower) {
       const fb = freq ? Number(freq.get(b)) || 0 : 0
       if (HYPHEN_PARTICLES.has(b) || HYPHEN_PREFIXES.has(a)) {
         // «что-то», «кто-нибудь», «кое-кто» — почти всегда то, что имел в виду пользователь.
-        raw.push({ value: a + "-" + b, dist: 0.15, base: 0 })
+        // Если дефисной формы нет в частотном списке («настрои-ка»), штрафуем: чаще это опечатка слова
+        // «настройка», а не дефисная частица.
+        const hf = freq ? Number(freq.get(a + "-" + b)) || 0 : 0
+        raw.push({ value: a + "-" + b, dist: 0.15, base: hf ? 0 : 1.0 })
         raw.push({ value: a + " " + b, dist: 1.1, base: 0.2 })
         continue
       }
@@ -997,6 +1060,7 @@ export function analyze(text, options = {}) {
   }
 
   // 3. Слитные/раздельные слова и повторы (по соседним словам).
+  const joinRanges = []
   for (let i = 0; i + 1 < tokens.length; i++) {
     const a = tokens[i]
     const b = tokens[i + 1]
@@ -1033,6 +1097,7 @@ export function analyze(text, options = {}) {
     const f = freq ? Number(freq.get(joined)) || 0 : 0
     if (!f && joined.length < 7) continue
     const value = applyCase(a.text, joined)
+    joinRanges.push({ start: a.start, end: b.end })
     push({
       kind: "join",
       rule: "word_join",
@@ -1043,6 +1108,61 @@ export function analyze(text, options = {}) {
       candidates: [{ value }],
       ambiguous: true,
     })
+  }
+  // Если слово разорвано пробелом («исправл ение»), части по отдельности не проверяем:
+  // богатый словарь может подсказать для них ложные замены, которые конфликтуют со склейкой.
+  if (joinRanges.length) {
+    for (let i = issues.length - 1; i >= 0; i--) {
+      const it = issues[i]
+      if (it.rule === "word_join") continue
+      if (joinRanges.some((r) => it.start >= r.start && it.end <= r.end)) issues.splice(i, 1)
+    }
+  }
+
+  // 3б. Внешние проверки (плагины проверки словарей/правил): check(text) -> issue[].
+  if (Array.isArray(options.checkers)) {
+    for (const checker of options.checkers) {
+      const fn = typeof checker === "function" ? checker : checker && checker.check
+      if (typeof fn !== "function") continue
+      const checkerId = String((checker && checker.id) || "checker").slice(0, 80)
+      let rawList = null
+      try {
+        rawList = fn(clipped)
+      } catch {
+        rawList = null
+      }
+      const list = Array.isArray(rawList) ? rawList : rawList && Array.isArray(rawList.issues) ? rawList.issues : []
+      for (const item of list.slice(0, 100)) {
+        if (!item || typeof item !== "object") continue
+        const start = Number(item.start)
+        const end = Number(item.end)
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end > clipped.length) continue
+        if (isMasked(mask, Math.min(start, clipped.length - 1), Math.max(end, start + 1))) continue
+        const original = typeof item.original === "string" ? item.original : clipped.slice(start, end)
+        if (clipped.slice(start, end) !== original) continue
+        const rawCands = Array.isArray(item.candidates) ? item.candidates : []
+        const candidates = []
+        for (const c of rawCands.slice(0, 8)) {
+          const v = typeof c === "string" ? c : c && c.value !== undefined ? String(c.value) : ""
+          if (v.length > 300) continue
+          candidates.push({ value: v })
+        }
+        const replacementRaw = item.replacement == null ? "" : String(item.replacement).slice(0, 300)
+        const replacement = replacementRaw || (candidates[0] ? candidates[0].value : "")
+        if (!original && !replacement) continue
+        push({
+          kind: "external",
+          rule: typeof item.rule === "string" && item.rule ? item.rule.slice(0, 40) : "external_check",
+          start,
+          end,
+          original,
+          replacement,
+          candidates: candidates.length ? candidates : [{ value: replacement }],
+          ambiguous: item.ambiguous !== false,
+          note: typeof item.note === "string" ? item.note.slice(0, 120) : checkerId,
+        })
+      }
+    }
   }
 
   // 4. Пробелы и пунктуация.
@@ -1119,6 +1239,39 @@ export function applyIssues(text, issues, options = {}) {
   return { text: out, applied, skipped, items }
 }
 
+/**
+ * Автоисправление перед отправкой: до двух проходов «анализ → применить правки» (уверенные и, по флагу,
+ * спорные). Возвращает { text, applied, changes, remaining, issues }; remaining > 0 значит, что после
+ * автоисправления находки остались (тогда сервер может заблокировать отправку, если это не разрешено).
+ */
+export function fixPromptForSend(text, analyzeFn, options = {}) {
+  const source = String(text == null ? "" : text)
+  if (typeof analyzeFn !== "function") return { text: source, applied: 0, changes: [], remaining: 0, issues: [] }
+  const autoFix = options.autoFix !== false
+  const includeAmbiguous = options.includeAmbiguous !== false
+  const maxPasses = Number.isFinite(Number(options.maxPasses)) ? Math.max(1, Math.min(3, Math.floor(Number(options.maxPasses)))) : 2
+  const maxIssues = Number.isFinite(Number(options.maxIssues)) ? Math.max(1, Math.floor(Number(options.maxIssues))) : 80
+  let cur = source
+  let applied = 0
+  const changes = []
+  const run = (t) => analyzeFn(t, { maxIssues }) || { issues: [] }
+  let res = run(cur)
+  if (autoFix) {
+    for (let pass = 0; pass < maxPasses && res.issues && res.issues.length; pass++) {
+      const r = applyIssues(cur, res.issues, { includeAmbiguous })
+      if (!r.applied) break
+      cur = r.text
+      applied += r.applied
+      for (const it of r.items) {
+        if (changes.length < 40) changes.push(it)
+      }
+      res = run(cur)
+    }
+  }
+  const issues = Array.isArray(res.issues) ? res.issues : []
+  return { text: cur, applied, changes, remaining: issues.length, issues }
+}
+
 export const RULES = Object.freeze({
   spelling: "spelling",
   word_split: "word_split",
@@ -1135,4 +1288,5 @@ export const RULES = Object.freeze({
   comma_before_conjunction: "comma_before_conjunction",
   intro_word: "intro_word",
   repeated_word: "repeated_word",
+  external_check: "external_check",
 })

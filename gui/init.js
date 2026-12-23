@@ -17,6 +17,7 @@ const MAX_LOCAL_HISTORY = 30;
 const MAX_HOOK_HISTORY = 10;
 const MAX_CUSTOM_FIXES = 100;
 const MAX_CUSTOM_WORDS = 300;
+const MAX_AI_OUTPUT = 40000;
 
 const DEFAULT_SETTINGS = {
   enabled: true,
@@ -26,6 +27,9 @@ const DEFAULT_SETTINGS = {
   customWords: [],
   customFixes: [],
   showBar: true,
+  autoFixOnSend: true,
+  fixAmbiguous: true,
+  allowSendWithErrors: false,
 };
 
 module.exports = plugin.defineWindow((ctx) => {
@@ -36,12 +40,16 @@ module.exports = plugin.defineWindow((ctx) => {
   const Theme = ctx.GetService("Theme");
   const Store = ctx.GetService("Store");
   const Layout = ctx.GetService("Layout");
+  const Workspace = ctx.GetService("Workspace");
 
   const changed = ctx.CreateSignal();
   const settingsStore = Store.Value("settings", DEFAULT_SETTINGS);
   // Поля ввода: свой вариант для текущей ошибки (в карточке) и слово для словаря (в панели).
   const customEditor = typeof ctx.CreateEditor === "function" ? ctx.CreateEditor("") : makeFallbackEditor("");
   const wordEditor = typeof ctx.CreateEditor === "function" ? ctx.CreateEditor("") : makeFallbackEditor("");
+  // Поля ИИ-запроса и пути/имени модуля словаря (в панели).
+  const aiEditor = typeof ctx.CreateEditor === "function" ? ctx.CreateEditor("") : makeFallbackEditor("");
+  const dictSpecEditor = typeof ctx.CreateEditor === "function" ? ctx.CreateEditor("") : makeFallbackEditor("");
 
   const state = {
     issues: [],
@@ -57,9 +65,17 @@ module.exports = plugin.defineWindow((ctx) => {
     noticeTone: "muted",
     busy: false,
     aiBusy: false,
+    settingsBusy: false,
+    dictBusy: false,
     preferAmbiguous: false,
     selectIndex: -1,
     serverUp: true,
+    // ИИ-помощник по промпту.
+    aiDraft: "",
+    aiResult: "",
+    aiError: "",
+    // Черновик поля пути/имени модуля словаря.
+    dictSpecDraft: "",
     // Своя история правок (в памяти окна): [{ id, at, before, after, applied, changes }].
     history: [],
     redo: [],
@@ -128,6 +144,20 @@ module.exports = plugin.defineWindow((ctx) => {
       customWords: words,
       customFixes: fixes,
       showBar: s.showBar !== false,
+      autoFixOnSend: s.autoFixOnSend !== false,
+      fixAmbiguous: s.fixAmbiguous !== false,
+      allowSendWithErrors: s.allowSendWithErrors === true,
+    };
+  }
+
+  /** Настройки отправки: сервер — источник истины (если статус уже получен), иначе значения из Store. */
+  function serverSettings(info) {
+    const i = info && typeof info === "object" ? info : null;
+    const s = readSettings();
+    return {
+      autoFixOnSend: i && typeof i.autoFixOnSend === "boolean" ? i.autoFixOnSend : s.autoFixOnSend,
+      fixAmbiguous: i && typeof i.fixAmbiguous === "boolean" ? i.fixAmbiguous : s.fixAmbiguous,
+      allowSendWithErrors: i && typeof i.allowSendWithErrors === "boolean" ? i.allowSendWithErrors : s.allowSendWithErrors,
     };
   }
 
@@ -261,7 +291,8 @@ module.exports = plugin.defineWindow((ctx) => {
       .catch(() => {});
   }
 
-  function openPanel(sessionId) {
+  function openPanel(sessionId, tab) {
+    if (typeof tab === "string" && ["check", "history", "custom", "ai", "settings"].includes(tab)) state.panelTab = tab;
     refreshServerInfo();
     refreshHookHistory(false);
     try {
@@ -946,10 +977,220 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function setPanelTab(tab) {
-    if (!["check", "history", "custom", "settings"].includes(tab)) return;
+    if (!["check", "history", "custom", "ai", "settings"].includes(tab)) return;
     state.panelTab = tab;
     if (tab === "history") refreshHookHistory(false);
+    if (tab === "custom") refreshServerInfo();
     triggerChange();
+  }
+
+  // ---------- настройки отправки (RPC settings) ----------
+
+  async function updateServerSetting(key, value) {
+    if (state.settingsBusy) return;
+    state.settingsBusy = true;
+    triggerChange();
+    try {
+      const input = {};
+      input[key] = !!value;
+      const res = await rpc("settings", input);
+      if (disposed) return;
+      if (!res || res.ok === false) {
+        setNotice("notice.settingFailed", "warning", { message: String((res && res.error) || "server error") });
+      } else {
+        state.serverInfo = Object.assign({}, state.serverInfo || {}, {
+          autoFixOnSend: typeof res.autoFixOnSend === "boolean" ? res.autoFixOnSend : !!value,
+          fixAmbiguous: typeof res.fixAmbiguous === "boolean" ? res.fixAmbiguous : readSettings().fixAmbiguous,
+          allowSendWithErrors: typeof res.allowSendWithErrors === "boolean" ? res.allowSendWithErrors : readSettings().allowSendWithErrors,
+        });
+        const patch = {};
+        patch[key] = !!value;
+        saveSettings(patch);
+        setNotice("notice.settingSaved", "success");
+      }
+    } catch (e) {
+      if (!disposed) setNotice("notice.settingFailed", "warning", { message: String((e && e.message) || e) });
+    } finally {
+      if (!disposed) {
+        state.settingsBusy = false;
+        triggerChange();
+      }
+    }
+  }
+
+  // ---------- словари и сторонние проверки (RPC dictionaries) ----------
+
+  async function runDictAction(input, okKey, okParams) {
+    if (state.dictBusy) return null;
+    state.dictBusy = true;
+    setNotice("dict.loading", "muted");
+    triggerChange();
+    try {
+      const res = await rpc("dictionaries", input);
+      if (disposed) return null;
+      if (res && res.dictionary && typeof res.dictionary === "object") {
+        state.serverInfo = Object.assign({}, state.serverInfo || {}, { dictionaryLoaded: true, dictionary: res.dictionary });
+      }
+      if (!res || res.ok === false) {
+        setNotice("notice.dictFailed", "warning", { message: String((res && res.error) || "server error") });
+        return res || null;
+      }
+      const params = typeof okParams === "function" ? okParams(res) : okParams || null;
+      setNotice(okKey || "", "success", params);
+      scheduleAnalyze(0.05);
+      return res;
+    } catch (e) {
+      if (!disposed) setNotice("notice.dictFailed", "warning", { message: String((e && e.message) || e) });
+      return null;
+    } finally {
+      if (!disposed) {
+        state.dictBusy = false;
+        triggerChange();
+      }
+    }
+  }
+
+  async function addDictPaths(paths, name) {
+    const list = (Array.isArray(paths) ? paths : []).filter((p) => typeof p === "string" && p.trim()).map((p) => p.trim().slice(0, 2048));
+    if (!list.length) return;
+    const input = { action: "addPaths", paths: list };
+    if (name) input.name = String(name).slice(0, 64);
+    return runDictAction(input, "dict.added", (res) => ({ n: Array.isArray(res.added) ? res.added.length : 0 }));
+  }
+
+  async function pickDictFiles() {
+    if (!Workspace || typeof Workspace.PickFileAsync !== "function") {
+      setNotice("dict.noPicker", "warning");
+      triggerChange();
+      return;
+    }
+    let picked = null;
+    try {
+      picked = await Workspace.PickFileAsync({
+        title: I18n.T("dict.pickFilesTitle"),
+        multiple: true,
+        extensions: ["aff", "dic", "txt", "json", "mjs", "js", "cjs"],
+      });
+    } catch {
+      picked = null;
+    }
+    if (disposed || !picked) return;
+    const list = Array.isArray(picked) ? picked : [picked];
+    await addDictPaths(list);
+  }
+
+  async function pickDictFolder() {
+    if (!Workspace || typeof Workspace.PickDirectoryAsync !== "function") {
+      setNotice("dict.noPicker", "warning");
+      triggerChange();
+      return;
+    }
+    let folder = null;
+    try {
+      folder = await Workspace.PickDirectoryAsync({ title: I18n.T("dict.pickFolderTitle") });
+    } catch {
+      folder = null;
+    }
+    if (disposed || !folder) return;
+    await addDictPaths([folder]);
+  }
+
+  async function addDictSpecFromPanel() {
+    const spec = readEditor(dictSpecEditor).trim().slice(0, 160);
+    if (!spec) {
+      setNotice("notice.customEmpty", "warning");
+      triggerChange();
+      return;
+    }
+    const res = await runDictAction({ action: "addSpec", spec }, "dict.specAdded", { spec });
+    if (res && res.ok !== false) setEditor(dictSpecEditor, "", "dictSpec");
+  }
+
+  function toggleDict(id, enable) {
+    const value = String(id == null ? "" : id).slice(0, 256);
+    if (!value) return null;
+    return runDictAction(
+      { action: enable ? "enable" : "disable", id: value },
+      enable ? "dict.enabledNotice" : "dict.disabledNotice",
+      { id: value },
+    );
+  }
+
+  function removeDictSpec(id) {
+    const value = String(id == null ? "" : id).slice(0, 256);
+    if (!value) return null;
+    return runDictAction({ action: "removeSpec", id: value }, "dict.removedSpec", { spec: value });
+  }
+
+  // ---------- ИИ-помощник по промпту (RPC ai) ----------
+
+  function aiQuick(presetKey) {
+    if (state.aiBusy) return;
+    const preset = I18n.T(presetKey);
+    setEditor(aiEditor, preset, "ai");
+    void runAi(preset);
+  }
+
+  async function runAi(override) {
+    if (state.aiBusy) return;
+    const request = String(override !== undefined ? override : readEditor(aiEditor)).trim().slice(0, 4000);
+    if (!request) {
+      setNotice("ai.emptyRequest", "warning");
+      triggerChange();
+      return;
+    }
+    const text = readComposerText();
+    if (!text.trim()) {
+      setNotice("ai.noText", "warning");
+      triggerChange();
+      return;
+    }
+    state.aiBusy = true;
+    state.aiError = "";
+    setNotice("ai.busy", "muted");
+    triggerChange();
+    try {
+      const input = { text: text.slice(0, MAX_TEXT), request };
+      const model = readModel();
+      if (model) input.model = model;
+      const res = await rpc("ai", input);
+      if (disposed) return;
+      if (!res || res.ok === false || typeof res.text !== "string" || !res.text.trim()) {
+        const msg = String((res && res.error) || "empty answer");
+        state.aiError = msg;
+        setNotice("ai.failed", "warning", { message: msg });
+        return;
+      }
+      state.aiResult = res.text.trim().slice(0, MAX_AI_OUTPUT);
+      state.aiError = "";
+      setNotice("", "muted");
+    } catch (e) {
+      if (!disposed) {
+        const msg = String((e && e.message) || e);
+        state.aiError = msg;
+        setNotice("ai.failed", "warning", { message: msg });
+      }
+    } finally {
+      if (!disposed) {
+        state.aiBusy = false;
+        triggerChange();
+      }
+    }
+  }
+
+  function applyAiResult() {
+    const result = String(state.aiResult || "").trim();
+    if (!result) return;
+    const before = readComposerText();
+    if (before === result) {
+      setNotice("notice.nothing", "muted");
+      triggerChange();
+      return;
+    }
+    pushHistory(before, result, { applied: 1, changes: [] });
+    state.aiResult = "";
+    state.aiError = "";
+    restoreText(result, "ai.applyNotice", null, false);
   }
 
   // ---------- rendering ----------
@@ -967,6 +1208,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function explainIssue(it) {
     const w = it && it.note ? String(it.note) : "";
+    if (it && it.kind === "external") return I18n.T("rule.external", { note: w || String(it.rule || "check") });
     switch (it && it.rule) {
       case "comma_before_conjunction":
         return I18n.T("rule.commaBefore", { word: w });
@@ -1079,6 +1321,16 @@ module.exports = plugin.defineWindow((ctx) => {
       );
     }
     // Постоянный вход в подробную панель — даже когда ошибок нет или поле пустое.
+    kids.push(
+      ui.button({
+        key: "pf:open-ai",
+        text: I18n.T("action.ai"),
+        variant: "ghost",
+        size: "small",
+        help: I18n.T("ai.heading"),
+        onPress: view.Handler(() => openPanel(props && props.sessionId, "ai")),
+      }),
+    );
     kids.push(
       ui.button({
         key: "pf:open-panel",
@@ -1729,8 +1981,166 @@ module.exports = plugin.defineWindow((ctx) => {
     return ui.col({ key: "pfp:history", w: "full", gap: 6 }, kids);
   }
 
-  function renderPanelCustom(view, s) {
+  function renderPanelDictionaries(view, info) {
+    const dict = info && info.dictionary && typeof info.dictionary === "object" ? info.dictionary : null;
+    const mods = dict && Array.isArray(dict.modules) ? dict.modules.filter((m) => m && typeof m === "object") : [];
+    const disabled = dict && Array.isArray(dict.disabled) ? dict.disabled.filter((x) => typeof x === "string") : [];
+    const errs = dict && Array.isArray(dict.moduleErrors) ? dict.moduleErrors : [];
     const kids = [];
+    const head = [
+      ui.text(I18n.T("dict.sectionTitle", { n: mods.length }), {
+        size: 12,
+        weight: "semibold",
+        color: "text-strong",
+        grow: 1,
+        shrink: true,
+        wrap: true,
+      }),
+    ];
+    if (state.dictBusy) head.push(ui.text(I18n.T("dict.loading"), { size: 11, color: "text-weak", wrap: true }));
+    kids.push(ui.row({ key: "pfp:dict-head", w: "full", gap: 6, align: "center", wrap: true }, head));
+    kids.push(ui.text(I18n.T("dict.sectionHint"), { key: "pfp:dict-hint", size: 10, color: "text-faint", wrap: true }));
+    if (!mods.length) {
+      kids.push(
+        ui.text(I18n.T("panel.dictLoading"), {
+          key: "pfp:dict-empty",
+          size: 11,
+          color: "text-faint",
+          wrap: true,
+        }),
+      );
+    } else {
+      const rows = [];
+      for (let i = 0; i < mods.length; i++) {
+        const m = mods[i];
+        const id = String(m.id || "");
+        const kind = String(m.kind || "?");
+        const source = String(m.source || "?");
+        const words = m.words ? " · " + String(m.words) : "";
+        const removable = m.removable !== false && source !== "bundled";
+        const rowKids = [
+          ui.text(I18n.T("dict.source", { kind, source, words }), {
+            key: "pfp:dict-mod-text:" + i,
+            size: 11,
+            color: "text-strong",
+            grow: 1,
+            shrink: true,
+            wrap: true,
+          }),
+        ];
+        if (!removable) {
+          rowKids.push(ui.badge({ key: "pfp:dict-base:" + i, text: I18n.T("dict.baseBadge"), variant: "subtle" }));
+        } else {
+          rowKids.push(
+            ui.button({
+              key: "pfp:dict-disable:" + i,
+              text: I18n.T("dict.disable"),
+              variant: "ghost",
+              size: "small",
+              disabled: state.dictBusy,
+              onPress: view.Handler(() => toggleDict(id, false)),
+            }),
+          );
+          if (source === "config") {
+            rowKids.push(
+              ui.button({
+                key: "pfp:dict-remove:" + i,
+                text: I18n.T("dict.remove"),
+                variant: "ghost",
+                size: "small",
+                disabled: state.dictBusy,
+                onPress: view.Handler(() => removeDictSpec(id)),
+              }),
+            );
+          }
+        }
+        rows.push(ui.col({ key: "pfp:dict-mod:" + i, w: "full", gap: 2, pad: 5, radius: 5, fill: "surface-1" }, [
+          ui.row({ key: "pfp:dict-mod-row:" + i, w: "full", gap: 4, align: "center", wrap: true }, rowKids),
+          ui.text(id, { key: "pfp:dict-mod-id:" + i, size: 10, color: "text-faint", wrap: true, selectable: true }),
+        ]));
+      }
+      kids.push(ui.col({ key: "pfp:dict-mods", w: "full", gap: 3, maxH: 220, scrollY: true }, rows));
+    }
+    if (errs.length) {
+      const list = errs.map((e) => String(e.id) + ": " + String(e.error)).join("; ");
+      kids.push(ui.text(I18n.T("panel.moduleErrors", { list }), { key: "pfp:dict-errors", size: 11, color: "status-warning", wrap: true }));
+    }
+    kids.push(
+      ui.row({ key: "pfp:dict-buttons", w: "full", gap: 6, align: "center", wrap: true }, [
+        ui.button({
+          key: "pfp:dict-add-files",
+          text: I18n.T("dict.addFiles"),
+          variant: "outline",
+          size: "small",
+          disabled: state.dictBusy,
+          onPress: view.Handler(() => pickDictFiles()),
+        }),
+        ui.button({
+          key: "pfp:dict-add-folder",
+          text: I18n.T("dict.addFolder"),
+          variant: "outline",
+          size: "small",
+          disabled: state.dictBusy,
+          onPress: view.Handler(() => pickDictFolder()),
+        }),
+      ]),
+    );
+    kids.push(
+      ui.row({ key: "pfp:dict-spec-row", w: "full", gap: 6, align: "center", wrap: true }, [
+        ui.field({
+          key: "pfp:dict-spec",
+          editor: dictSpecEditor,
+          placeholder: I18n.T("dict.modulePlaceholder"),
+          grow: 1,
+          minW: 150,
+          disabled: state.dictBusy,
+          onSubmit: view.Handler(() => addDictSpecFromPanel()),
+        }),
+        ui.button({
+          key: "pfp:dict-add-spec",
+          text: I18n.T("dict.addModule"),
+          variant: "outline",
+          size: "small",
+          disabled: state.dictBusy,
+          onPress: view.Handler(() => addDictSpecFromPanel()),
+        }),
+      ]),
+    );
+    kids.push(ui.text(I18n.T("dict.moduleHint"), { key: "pfp:dict-module-hint", size: 10, color: "text-faint", wrap: true }));
+    if (disabled.length) {
+      kids.push(
+        ui.text(I18n.T("dict.disabledHeading", { n: disabled.length }), {
+          key: "pfp:dict-dis-head",
+          size: 12,
+          weight: "semibold",
+          color: "text-strong",
+          wrap: true,
+        }),
+      );
+      const rows = disabled.map((id, i) =>
+        ui.row({ key: "pfp:dict-dis:" + i, w: "full", gap: 6, align: "center", wrap: true }, [
+          ui.text(id, { key: "pfp:dict-dis-id:" + i, size: 11, color: "text-weak", grow: 1, shrink: true, wrap: true }),
+          ui.button({
+            key: "pfp:dict-enable:" + i,
+            text: I18n.T("dict.enable"),
+            variant: "ghost",
+            size: "small",
+            disabled: state.dictBusy,
+            onPress: view.Handler(() => toggleDict(id, true)),
+          }),
+        ]),
+      );
+      kids.push(ui.col({ key: "pfp:dict-disabled", w: "full", gap: 3 }, rows));
+    }
+    return ui.col(
+      { key: "pfp:dict-section", w: "full", gap: 5, pad: 8, radius: 6, fill: "surface-1", border: "border-weak", borderWidth: 1 },
+      kids,
+    );
+  }
+
+  function renderPanelCustom(view, s, info) {
+    const kids = [];
+    kids.push(renderPanelDictionaries(view, info));
     kids.push(ui.text(I18n.T("panel.fixesHeading", { n: s.customFixes.length }), { key: "pfp:fixes-h", size: 12, weight: "semibold", color: "text-strong", wrap: true }));
     kids.push(ui.text(I18n.T("panel.fixesHint"), { key: "pfp:fixes-hint", size: 10, color: "text-faint", wrap: true }));
     if (!s.customFixes.length) {
@@ -1792,6 +2202,7 @@ module.exports = plugin.defineWindow((ctx) => {
         control,
       ]);
     const onOff = (v) => (v ? I18n.T("common.on") : I18n.T("common.off"));
+    const srv = serverSettings(info);
     const kids = [
       row(
         "pfp:row-enabled",
@@ -1823,16 +2234,133 @@ module.exports = plugin.defineWindow((ctx) => {
         ui.switch({ key: "pfp:set-ai", checked: s.aiResolve, onChange: view.Handler(() => toggleAiResolve()) }),
       ),
       ui.text(I18n.T("panel.settingsHint", { maxIssues: s.maxIssues }), { key: "pfp:settings-hint", size: 11, color: "text-weak", wrap: true }),
-      ui.text(I18n.T("panel.serverOpts", { auto: info ? onOff(!!info.autoFixOnSend) : "?", amb: info ? onOff(!!info.fixAmbiguous) : "?" }), {
-        key: "pfp:server-opts",
-        size: 11,
-        color: "text-weak",
-        wrap: true,
-      }),
+      ui.divider({ key: "pfp:send-div" }),
+      row(
+        "pfp:row-autofix",
+        "panel.setAutoFix",
+        ui.switch({
+          key: "pfp:set-autofix",
+          checked: srv.autoFixOnSend,
+          disabled: state.settingsBusy,
+          onChange: view.Handler((ev) => updateServerSetting("autoFixOnSend", !!(ev && ev.checked))),
+        }),
+      ),
+      row(
+        "pfp:row-fixambiguous",
+        "panel.setFixAmbiguous",
+        ui.switch({
+          key: "pfp:set-fixambiguous",
+          checked: srv.fixAmbiguous,
+          disabled: state.settingsBusy,
+          onChange: view.Handler((ev) => updateServerSetting("fixAmbiguous", !!(ev && ev.checked))),
+        }),
+      ),
+      row(
+        "pfp:row-allow-errors",
+        "panel.setAllowErrors",
+        ui.switch({
+          key: "pfp:set-allow-errors",
+          checked: srv.allowSendWithErrors,
+          disabled: state.settingsBusy,
+          onChange: view.Handler((ev) => updateServerSetting("allowSendWithErrors", !!(ev && ev.checked))),
+        }),
+      ),
+      ui.text(I18n.T("panel.sendHint"), { key: "pfp:send-hint", size: 10, color: "text-faint", wrap: true }),
+      ui.text(
+        I18n.T("panel.serverOpts", {
+          auto: onOff(srv.autoFixOnSend),
+          amb: onOff(srv.fixAmbiguous),
+          allow: onOff(srv.allowSendWithErrors),
+        }),
+        {
+          key: "pfp:server-opts",
+          size: 11,
+          color: "text-weak",
+          wrap: true,
+        },
+      ),
       ui.text(I18n.T("panel.hookOptionHint"), { key: "pfp:hook-opt", size: 10, color: "text-faint", wrap: true, selectable: true }),
       ui.text(I18n.T("panel.privacy"), { key: "pfp:privacy", size: 10, color: "text-faint", wrap: true }),
     ];
     return ui.col({ key: "pfp:settings", w: "full", gap: 8 }, kids);
+  }
+
+  function renderPanelAi(view, s) {
+    const text = readComposerText();
+    const words = text.trim() ? text.trim().split(/\s+/).length : 0;
+    const kids = [];
+    kids.push(ui.text(I18n.T("ai.heading"), { key: "pfp:ai-head", size: 12, weight: "semibold", color: "text-strong", wrap: true }));
+    kids.push(ui.text(I18n.T("ai.hint"), { key: "pfp:ai-hint", size: 11, color: "text-weak", wrap: true }));
+    kids.push(ui.text(I18n.T("panel.stats", { chars: text.length, words }), { key: "pfp:ai-stats", size: 11, color: "text-faint", wrap: true }));
+    kids.push(ui.text(I18n.T("ai.requestLabel"), { key: "pfp:ai-label", size: 11, color: "text-weak", wrap: true }));
+    kids.push(
+      ui.row({ key: "pfp:ai-row", w: "full", gap: 6, align: "center", wrap: true }, [
+        ui.field({
+          key: "pfp:ai-request",
+          editor: aiEditor,
+          placeholder: I18n.T("ai.placeholder"),
+          grow: 1,
+          minW: 160,
+          multiline: true,
+          disabled: state.aiBusy,
+          onSubmit: view.Handler((ev) => runAi(ev && ev.text !== undefined ? ev.text : undefined)),
+        }),
+        ui.button({
+          key: "pfp:ai-ask",
+          text: state.aiBusy ? I18n.T("ai.busy") : I18n.T("ai.ask"),
+          variant: "primary",
+          size: "small",
+          disabled: state.aiBusy,
+          onPress: view.Handler(() => runAi()),
+        }),
+      ]),
+    );
+    const quick = [
+      ["ai.quickFix", "ai.presetFix"],
+      ["ai.quickClarify", "ai.presetClarify"],
+      ["ai.quickShorten", "ai.presetShorten"],
+      ["ai.quickRequirements", "ai.presetRequirements"],
+      ["ai.quickExplain", "ai.presetExplain"],
+    ];
+    kids.push(
+      ui.row(
+        { key: "pfp:ai-quick", w: "full", gap: 4, align: "center", wrap: true },
+        quick.map(([labelKey, presetKey], i) =>
+          ui.button({
+            key: "pfp:ai-quick:" + i,
+            text: I18n.T(labelKey),
+            variant: "outline",
+            size: "small",
+            disabled: state.aiBusy,
+            onPress: view.Handler(() => aiQuick(presetKey)),
+          }),
+        ),
+      ),
+    );
+    kids.push(ui.text(I18n.T("ai.modelNote"), { key: "pfp:ai-model-note", size: 10, color: "text-faint", wrap: true }));
+    if (state.aiError) {
+      kids.push(ui.text(I18n.T("ai.failed", { message: state.aiError }), { key: "pfp:ai-error", size: 11, color: "status-warning", wrap: true }));
+    }
+    if (state.aiResult) {
+      kids.push(ui.text(I18n.T("ai.resultHeading"), { key: "pfp:ai-result-head", size: 12, weight: "semibold", color: "text-strong", wrap: true }));
+      kids.push(
+        ui.col({ key: "pfp:ai-result", w: "full", gap: 4, pad: 8, radius: 6, fill: "surface-1", maxH: 260, scrollY: true }, [
+          ui.text(state.aiResult, { key: "pfp:ai-result-text", size: 12, color: "text-strong", wrap: true, selectable: true }),
+        ]),
+      );
+      kids.push(ui.text(I18n.T("ai.resultHint"), { key: "pfp:ai-result-hint", size: 10, color: "text-faint", wrap: true }));
+      kids.push(
+        ui.button({
+          key: "pfp:ai-apply",
+          text: I18n.T("ai.apply"),
+          variant: "primary",
+          size: "small",
+          disabled: state.aiBusy || state.busy,
+          onPress: view.Handler(() => applyAiResult()),
+        }),
+      );
+    }
+    return ui.col({ key: "pfp:ai", w: "full", gap: 6 }, kids);
   }
 
   function buildPanel(view, props) {
@@ -1868,6 +2396,16 @@ module.exports = plugin.defineWindow((ctx) => {
     );
     kids.push(ui.row({ key: "pfp:head", w: "full", gap: 6, align: "center" }, head));
     kids.push(ui.text(I18n.T("panel.subtitle"), { key: "pfp:subtitle", size: 11, color: "text-weak", wrap: true }));
+    if (state.notice) {
+      kids.push(
+        ui.text(I18n.T(state.notice, state.noticeParams || undefined), {
+          key: "pfp:notice",
+          size: 11,
+          color: noticeColor(),
+          wrap: true,
+        }),
+      );
+    }
     kids.push(
       ui.tabs({
         key: "pfp:tabs",
@@ -1875,6 +2413,7 @@ module.exports = plugin.defineWindow((ctx) => {
           { id: "check", label: I18n.T("panel.tabCheck") },
           { id: "history", label: I18n.T("panel.tabHistory") },
           { id: "custom", label: I18n.T("panel.tabCustom") },
+          { id: "ai", label: I18n.T("panel.tabAi") },
           { id: "settings", label: I18n.T("panel.tabSettings") },
         ],
         value: state.panelTab,
@@ -1884,7 +2423,8 @@ module.exports = plugin.defineWindow((ctx) => {
       }),
     );
     if (state.panelTab === "history") kids.push(renderPanelHistory(view));
-    else if (state.panelTab === "custom") kids.push(renderPanelCustom(view, s));
+    else if (state.panelTab === "custom") kids.push(renderPanelCustom(view, s, info));
+    else if (state.panelTab === "ai") kids.push(renderPanelAi(view, s));
     else if (state.panelTab === "settings") kids.push(renderPanelSettings(view, s, info));
     else kids.push(renderPanelCheck(view, s, info, props));
     kids.push(ui.text(I18n.T("panel.footer", { version: info && info.version ? String(info.version) : "?" }), { key: "pfp:footer", size: 10, color: "text-faint", wrap: true }));
@@ -1998,11 +2538,17 @@ module.exports = plugin.defineWindow((ctx) => {
       state.selected = 0;
       state.busy = false;
       state.aiBusy = false;
+      state.settingsBusy = false;
+      state.dictBusy = false;
       state.preferAmbiguous = false;
       state.history = [];
       state.redo = [];
       state.notice = "";
+      state.aiResult = "";
+      state.aiError = "";
       syncCustomValue(null);
+      setEditor(aiEditor, "", "ai");
+      setEditor(dictSpecEditor, "", "dictSpec");
       triggerChange();
       scheduleAnalyze(0.25);
     });
@@ -2025,6 +2571,27 @@ module.exports = plugin.defineWindow((ctx) => {
       wordEditor.Changed.Connect((text) => {
         if (disposed) return;
         state.wordDraft = String(text == null ? "" : text);
+      });
+    }
+  } catch {
+    /* optional */
+  }
+  try {
+    if (aiEditor && aiEditor.Changed && typeof aiEditor.Changed.Connect === "function") {
+      aiEditor.Changed.Connect((text) => {
+        if (disposed) return;
+        // Только запоминаем черновик запроса: без перерисовки на каждый символ.
+        state.aiDraft = String(text == null ? "" : text);
+      });
+    }
+  } catch {
+    /* optional */
+  }
+  try {
+    if (dictSpecEditor && dictSpecEditor.Changed && typeof dictSpecEditor.Changed.Connect === "function") {
+      dictSpecEditor.Changed.Connect((text) => {
+        if (disposed) return;
+        state.dictSpecDraft = String(text == null ? "" : text);
       });
     }
   } catch {

@@ -1,9 +1,9 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "prompt-fixer"
 name = "Prompt Fixer"
-version = "0.3.0"
+version = "0.4.0"
 contract = "1.22"
-description = "Проверка и исправление опечаток, раскладки, пробелов и пунктуации в промпте до отправки"
+description = "Умная проверка русского промпта: современный словарь, автоисправление при отправке, словари и ИИ-помощник"
 entry = "init.js"
 capabilities = ["server-rpc"]
 

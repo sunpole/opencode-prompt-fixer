@@ -1,6 +1,20 @@
 # Publication checklist — Prompt Fixer
 
-## Current state (2026-12-22)
+## Current state (2026-12-23)
+
+- **0.4.0 (prepared, not published):** branch `feat/0.4.0-smart-send`; `package.json` = 0.4.0; `npm test` **52/52 PASS**;
+  live OpenCode 2.6.6 server check of 0.4.0 from local path passed (RPC v3 `status`/`analyze`/`settings`/`dictionaries`/
+  `ai`, auto-fix on send, fail-closed block `UnexpectedStatus: 500`, `allowSendWithErrors: true` allowed send). Not yet
+  committed to `main`, tagged, pushed, published to npm or released on GitHub — owner decision. Bundled dictionary
+  `data/ru-dict/` (`ru-spelling-dictionary@1.0.9`, 575,484 entries, MPL-2.0 / CC-BY-SA-3.0, UTF-8) is included in
+  `files: ["data"]`; `npm pack --dry-run` for 0.4.0: 30 files, 3,439,637 B packed / 13,353,449 B unpacked.
+- **0.4.0 features:** modern bundled dictionary + built-in IT/AI lexicon, `fixPromptForSend` two-pass auto-fix with
+  `autoFixOnSend: true`, `fixAmbiguous: true` defaults, `allowSendWithErrors: false` (hook throws when remaining errors),
+  project config `.opencode/prompt-fixer-config.json`, panel switches for send settings, Dictionary tab with adding
+  files/folders/modules/checkers + disable/enable/remove, RPC v3 (`settings`, `dictionaries`, `ai`), AI prompt assistant
+  tab/button, checker modules (`check(text)`), KOI8-R/Windows-1251 conversion, fixed corrupted EN locale strings.
+
+## Previous published state (0.3.0, 2026-12-22)
 
 - Public GitHub repository: <https://github.com/sunpole/opencode-prompt-fixer> (`main`, MIT License; description, 12
   topics, issues, private vulnerability reporting enabled, wiki/projects off; internal notes `AGENTS.md`, `TZ.md`,
@@ -42,14 +56,17 @@
   `~/.config/opencode/plugins/opencode-prompt-fixer` (`%USERPROFILE%\.config\opencode\plugins\opencode-prompt-fixer` on
   Windows). `-Uninstall` / `--uninstall` removes it. `install.ps1` verified in an isolated `XDG_CONFIG_HOME`.
 - Plugin id in OpenCode: `u-prompt-fixer`; GUI plugin id: `prompt-fixer` (contract `1.22`, capability `server-rpc`);
-  RPC id: `u-prompt-fixer` (`RPC_VERSION = 2`: `status`, `analyze`, `resolve`, `history`).
+  RPC id: `u-prompt-fixer` (`RPC_VERSION = 3` in 0.4.0: `status`, `analyze`, `resolve`, `history`, `settings`,
+  `dictionaries`, `ai`; 0.3.0 had `RPC_VERSION = 2` with the first four).
 - Verification record: [docs/VERIFICATION.md](docs/VERIFICATION.md); dictionary modules: [docs/DICTIONARIES.md](docs/DICTIONARIES.md).
-- Automated tests for 0.3.0: `npm test` **44/44 PASS** (27 engine + 17 GUI mock-host/manifest/RPC/static guards).
+- Automated tests for 0.4.0: `npm test` **52/52 PASS** (32 engine + 20 GUI mock-host/manifest/RPC/static guards).
 - Runtime dependencies: `@opencode/plugin` (provided by the OpenCode server runtime), `nspell@^2.1.5`,
-  `dictionary-ru@^3.0.0` (both installed with the package; the local install scripts copy them explicitly).
-- Data: `data/ru-freq.txt` (top 30 000 Russian word forms) and `data/en-common.txt` (top 5 000 English) from
-  FrequencyWords — **CC BY-SA 4.0**, notice kept in `data/README.md` and `CREDITS.md`; code is MIT; third-party
-  dictionary modules keep their own licenses.
+  `dictionary-ru@^3.0.0` (fallback when bundled data files are missing; both installed with the package and copied by
+  the local install scripts). No new dependencies added in 0.4.0.
+- Data: `data/ru-dict/ru_RU.aff` + `ru_RU.dic` (`ru-spelling-dictionary@1.0.9`, **MPL-2.0 / CC-BY-SA-3.0**, license in
+  `data/ru-dict/LICENSE`, notice in `data/ru-dict/README.md`, `data/README.md`, `CREDITS.md`), `data/ru-freq.txt` (top
+  30 000 Russian word forms) and `data/en-common.txt` (top 5 000 English) from FrequencyWords — **CC BY-SA 4.0**; code
+  is MIT; third-party dictionary modules keep their own licenses.
 
 ## Version source of truth
 
@@ -89,6 +106,12 @@ Release tags must be `v<version>` and match `package.json` (`version`).
 
 ## Open checks (still relevant for validation claims)
 
+- [ ] Visual confirmation in OpenCode Desktop 2.6.6+ (0.4.0): reload the window; check the new «ИИ» tab and «ИИ» button
+      (request, presets, answer, «Заменить промпт», undo), the Dictionary tab (add files/folder/module, disable/enable),
+      send switches in Settings, the modern dictionary numbers in status, and the blocked-send state when errors remain
+      and «Разрешать отправку с неисправленными ошибками» is off.
+- [ ] Commit/push `feat/0.4.0-smart-send` → `main`, tag `v0.4.0`, GitHub Release, `npm publish --access public` (2FA),
+      `npm pack --dry-run` size check for 0.4.0; update this section after publication.
 - [ ] Visual confirmation in OpenCode Desktop 2.6.6+ (0.3.0): reload the window; check the custom variant field accepts
       typing (focus kept, Enter applies), «Применить свой» / «Запомнить» work, «Скрыть панель» closes the side panel,
       command `Prompt Fixer: показать / скрыть панель` toggles it, `showBar` toggle hides/returns the composer bar,

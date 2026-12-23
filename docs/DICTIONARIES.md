@@ -1,102 +1,157 @@
-# Словарные модули (dictionaries)
+# Словари и сторонние проверки
 
-Prompt Fixer всегда использует базовый русский словарь `dictionary-ru` (Hunspell, BSD-3-Clause) и частотный
-список `data/ru-freq.txt` (30 000 словоформ, CC BY-SA 4.0). Дополнительные словари подключаются **модулями** —
-пакетами/папками, которые можно установить из GitHub или npm. Сеть во время работы плагина не используется:
-модуль должен уже лежать в проекте или в `node_modules`.
+Prompt Fixer использует базовый русский словарь **`ru-spelling-dictionary@1.0.9`** (встроен в `data/ru-dict/`:
+575 484 слова, Hunspell, MPL-2.0 / CC-BY-SA-3.0; файлы перекодированы из KOI8-R в UTF-8), частотный список
+`data/ru-freq.txt` (30 000 словоформ, CC BY-SA 4.0) и встроенный список современной ИТ-лексики. Если встроенные файлы
+недоступны, используется fallback npm-пакет `dictionary-ru` (BSD-3-Clause). Сеть во время работы плагина не
+используется: модуль должен уже лежать в проекте, в `node_modules` или быть выбран пользователем локально.
 
-## Как подключить
+## Подключение через панель (проще всего)
 
-### 1. Папка-данные в проекте (автоподхват, без кода)
+Откройте боковую панель **Prompt Fixer → вкладка «Словарь»**. Вверху — блок **«Словари и проверки»**:
+
+- список подключённых модулей: `тип · источник · число слов`, идентификатор, кнопки **«Отключить»** (для всех, кроме
+  встроенного) и **«Убрать из списка»** (для записей из `prompt-fixer-config.json`);
+- **«Добавить файлы…»** — системный выбор файлов (можно несколько):
+  - `.aff` + `.dic` — Hunspell-пара (кодировки KOI8-R, Windows-1251, UTF-8 распознаются и переводятся в UTF-8);
+  - `.txt` — слова по одному в строке или через пробел, `#` — комментарий (UTF-8 или Windows-1251);
+  - `.json` — массив слов или `{ "words": [...] }` (UTF-8 или Windows-1251);
+  - `.mjs` / `.js` / `.cjs` — JS-модуль проверки или spell-объект (см. ниже);
+- **«Добавить папку…»** — папка с данными словаря (`.aff`+`.dic`, `words.txt`, `words.json`);
+- поле **«npm-пакет, github:owner/repo или ./путь к модулю проверки»** + **«Подключить»** — добавить модуль в
+  `prompt-fixer-config.json` (сам пакет должен быть установлен в проекте заранее: `npm install ...`; плагин ничего не
+  скачивает);
+- список **отключённых** модулей с кнопкой **«Включить»**.
+
+Куда попадают файлы:
+
+- данные словаря копируются в `<проект>/.opencode/prompt-fixer-dictionaries/<имя>/` (`index.aff`+`index.dic` или
+  `words.txt`) и подхватываются автоматически при следующей загрузке словаря (RPC сразу перезагружает словарь);
+- JS-проверщик копируется в `<проект>/.opencode/prompt-fixer-checkers/<имя>.mjs`, а путь
+  `./.opencode/prompt-fixer-checkers/<имя>.mjs` записывается в `dictionaries` конфига проекта;
+- отключённые модули перечисляются в `disabledDictionaries` конфига проекта — файлы при этом не удаляются.
+
+Настройки и список модулей проекта хранятся в `<проект>/.opencode/prompt-fixer-config.json`:
+
+```json
+{
+  "dictionaries": ["./.opencode/prompt-fixer-checkers/my-check.mjs"],
+  "disabledDictionaries": ["./.opencode/prompt-fixer-dictionaries/old-words"],
+  "autoFixOnSend": true,
+  "fixAmbiguous": true,
+  "allowSendWithErrors": false
+}
+```
+
+Текст промптов туда никогда не пишется. Файл можно править и вручную — плагин читает его при загрузке и при вызовах
+RPC `dictionaries`.
+
+## Ручное подключение (opencode.jsonc)
+
+### Папка-данные в проекте (автоподхват, без кода)
 
 Положите в `<проект>/.opencode/prompt-fixer-dictionaries/<имя>/` один из вариантов:
 
-- Hunspell-пару `<имя>.aff` + `<имя>.dic` (или `index.aff` + `index.dic`);
+- Hunspell-пара `<имя>.aff` + `<имя>.dic` (или `index.aff` + `index.dic`, или `ru_RU.aff` + `ru_RU.dic`);
 - `words.txt` — по слову в строке, `#` — комментарий (можно несколько слов через пробел);
 - `words.json` — массив слов или `{ "words": ["..."] }`.
 
-Такие папки подхватываются **автоматически** при загрузке плагина (до 10 папок, до 400 000 слов на модуль).
-JavaScript из автоподхваченных папок не исполняется — только данные.
+Такие папки подхватываются **автоматически** (до 10 модулей, до 400 000 слов на модуль). JavaScript из
+автоподхваченных папок не исполняется — только данные.
 
-Пример: склонируйте репозиторий со словарём и положите папку языка:
+### npm-пакет из GitHub или явный путь
 
-```text
-<проект>/.opencode/prompt-fixer-dictionaries/
-  ru_extra/
-    words.txt        # или ru_RU.aff + ru_RU.dic, или words.json
-```
-
-### 2. npm-пакет из GitHub
-
-В папке проекта установите пакет (репозиторий должен быть npm-пакетом с `package.json` и ES-модулем):
-
-```sh
-npm install github:owner/repo
-```
-
-и укажите имя пакета в `opencode.jsonc` (рядом с плагином):
+В `opencode.jsonc` рядом с плагином:
 
 ```jsonc
 {
   "plugins": [
     {
-      "package": "opencode-prompt-fixer@0.3.0",
+      "package": "opencode-prompt-fixer@0.4.0",
       "options": {
-        "dictionaries": ["my-ru-dictionary"]
+        "dictionaries": [
+          "my-ru-dictionary",
+          "./.opencode/prompt-fixer-dictionaries/ru_extra",
+          "github:owner/ru-dictionary",
+          "E:/path/to/checker.mjs"
+        ]
       }
     }
   ]
 }
 ```
 
-### 3. Явный путь или `github:`
-
-В `options.dictionaries` можно указать путь от папки проекта (в т.ч. вложенный — например, папку `ru_RU`
-многоязычного репозитория) или `github:owner/repo`, если папка уже скопирована в
-`.opencode/prompt-fixer-dictionaries/<repo>`:
-
-```jsonc
-"options": {
-  "dictionaries": [
-    "./.opencode/prompt-fixer-dictionaries/ru_extra",
-    "./.opencode/prompt-fixer-dictionaries/libreoffice/ru_RU",
-    "github:owner/ru-dictionary"
-  ]
-}
-```
+- имя npm-пакета (`npm install github:owner/repo` в проекте) — ищется в `node_modules` проекта и рядом с плагином;
+- `./...` / `../...` — путь от проекта (выход за пределы проекта запрещён);
+- `github:owner/repo` — ищет уже скопированную папку в `.opencode/prompt-fixer-dictionaries/<repo>`;
+- абсолютный путь (`E:/...` или `/...`) — файл/папка, выбранные пользователем (например, добавленные через GUI).
+- до 10 модулей; отключение — добавить id модуля в `disabledDictionaries` конфига проекта или нажать «Отключить» в
+  панели.
 
 ## Форматы модулей
 
-1. **Hunspell** — `export default { aff, dic }` (строки или `Uint8Array`, как у пакета `dictionary-ru`).
-2. **Список слов** — `export default ["слово", ...]` или `export default { words: ["слово", ...] }`.
-3. **Spell-объект** (для продвинутых) — `export default { correct(word), suggest(word) }`, синхронный, без сети и
-   процессов.
+1. **Hunspell** — папка с `.aff`+`.dic` или JS-модуль `export default { aff, dic }` (строки или `Uint8Array`).
+2. **Список слов** — папка с `words.txt`/`words.json`, JS-модуль `export default ["слово", ...]` или
+   `export default { words: ["слово", ...] }`.
+3. **Spell-объект** — `export default { correct(word), suggest(word) }` (синхронно, без сети и процессов).
+4. **Проверщик (checker)** — `export default { check(text) { return issue[] } }` или `export function check(text)`
+   (также можно совмещать с `words`/`correct`). `issue`:
+   ```js
+   {
+     start: 0,            // смещение в UTF-16 кодовых единицах исходного текста
+     end: 5,              // конец фрагмента (start <= end <= длина текста)
+     original: "плохо",   // необязательно; если указано, должно совпадать с text.slice(start, end)
+     replacement: "хорошо",
+     candidates: [{ value: "хорошо" }], // необязательно, до 8 вариантов
+     ambiguous: false,    // по умолчанию true
+     rule: "fixture_word",// необязательно, по умолчанию external_check
+     note: "fixture"      // необязательно, показывается в пояснении
+   }
+   ```
+   Находки проверщика получают `kind: "external"`, попадают в общий список/счётчики, применяются как остальные,
+   пропускаются в защищённых областях (код, ссылки, пути и т. п.). Исключение внутри `check()` или некорректные
+   смещения игнорируются и не ломают анализ.
 
-Слова из списков становятся правильными для проверки орфографии и участвуют в подборе кандидатов; Hunspell-модули
-добавляют дополнительный проверщик, а `suggest` объединяет подсказки всех загруженных словарей.
+Пример проверщика (`my-check.mjs`):
 
-## Где искать русские словари на GitHub
+```js
+export default {
+  check(text) {
+    const word = "плохое"
+    const i = String(text).indexOf(word)
+    if (i < 0) return []
+    return [{ start: i, end: i + word.length, original: word, replacement: "хорошее", ambiguous: false, rule: "no_bad_word" }]
+  },
+}
+```
 
-- `wooorm/dictionaries` → `dictionaries/ru` (npm `dictionary-ru`, он уже базовый).
-- `LibreOffice/dictionaries` → папка `ru_RU` (`ru_RU.aff` + `ru_RU.dic`): склонируйте репозиторий и укажите
-  явный путь к папке `ru_RU` (или положите её прямо в `.opencode/prompt-fixer-dictionaries/ru_RU/`). Внимание: в
-  корне многоязычного репозитория лежит много языков — не кладите весь репозиторий в автопапку, укажите папку языка.
-- Любой репозиторий Hunspell/словника можно оформить как папку-данные (`.aff`+`.dic`, `words.txt`) или npm-модуль.
+## RPC `dictionaries`
 
-Лицензию каждого стороннего словаря проверяйте отдельно; плагин не скачивает словари сам.
+`POST /api/rpc/u-prompt-fixer/dictionaries` с телом `{ input: { action, ... } }`:
+
+- `{ "action": "list" }` / `{ "action": "reload" }` → `{ ok, dictionary, config }`;
+- `{ "action": "addPaths", "paths": ["C:/dict/words.txt"], "name"?: "..." }` → копирует/регистрирует до 32 путей,
+  возвращает `{ ok, added: [{ id, kind, words, slug }], dictionary, config }`;
+- `{ "action": "addSpec", "spec": "my-package" }` → добавляет модуль в `dictionaries` проекта;
+- `{ "action": "disable", "id": "./.opencode/prompt-fixer-dictionaries/words" }` / `enable` / `removeSpec` → меняет
+  конфиг проекта и перезагружает словарь;
+- ошибки возвращаются как `{ ok: false, error }` (например, `project directory is not available`, `path not found`).
 
 ## Диагностика
 
-- RPC `status` → `dictionary.modules` (загруженные модули: `id`, `kind`, `words`, `source`) и
-  `dictionary.moduleErrors` (`id`, `error`).
-- В боковой панели `Prompt Fixer` → вкладка «Проверка» показывает подключённые словари и ошибки; вкладка
-  «Словарь» — подсказку по подключению.
-- Ошибка одного модуля не ломает базовый словарь: модуль просто пропускается с записью в `moduleErrors`.
+- RPC `status` → `dictionary.modules` (`id`, `kind`, `words`, `loaded`, `source`, `license`, `removable`),
+  `dictionary.moduleErrors` (`id`, `error`), `dictionary.disabled`, `dictionary.checkers`.
+- В панели → «Проверка» показываются подключённые модули и ошибки; вкладка «Словарь» — полный список с управлением.
+- Ошибка одного модуля не ломает базовый словарь: модуль пропускается с записью в `moduleErrors`.
 
 ## Ограничения
 
-- До 10 модулей; до 400 000 слов на модуль; путь в `dictionaries` не может выходить за папку проекта.
-- `options.dictionaries` читается при загрузке серверного плагина; после изменения перезагрузите плагин
-  (`/reload` или перезапуск сервиса). Автопапки проекта перечитываются при перезагрузке плагина.
-- Windows Spell Checking API (COM/WinRT) не является файловым словарём и не подключается этим загрузчиком: для него
-  нужен нативный мост/отдельный процесс, что противоречит политике плагина «без процессов и сети».
+- До 10 модулей; до 400 000 слов на модуль; файл словаря ≤ 32 МиБ; JS-модуль ≤ 1 МиБ.
+- `options.dictionaries` из `opencode.jsonc` читается при загрузке серверного плагина; после изменения — `/reload` или
+  перезапуск. Конфиг проекта и папки-данные перечитываются RPC `dictionaries` без перезапуска.
+- Сторонние JS-модули исполняются с правами серверного плагина — подключайте только доверенный код. Сеть и процессы
+  плагин не использует, но сам модуль — ваша ответственность.
+- Windows Spell Checking API (COM/WinRT) не подключается: для него нужен нативный мост или отдельный процесс. Уровень
+  проверки поднят встроенным словарём на 575 тыс. слов, частотным ранжированием, современной ИТ-лексикой и
+  конвертацией пользовательских Hunspell-словарей.
+- Лицензию каждого стороннего словаря проверяйте отдельно; плагин не скачивает словари сам.

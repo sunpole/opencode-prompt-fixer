@@ -1,5 +1,7 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import fs from "node:fs/promises"
+import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import {
@@ -13,8 +15,16 @@ import {
   applyCase,
   buildMask,
   oneEdit,
+  fixPromptForSend,
 } from "../src/core.mjs"
-import { loadDictionary, parseFrequencyLines, resetDictionaryCache } from "../src/dictionary.mjs"
+import {
+  loadDictionary,
+  parseFrequencyLines,
+  resetDictionaryCache,
+  readProjectConfig,
+  writeProjectConfig,
+  installDictionaryPaths,
+} from "../src/dictionary.mjs"
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -380,4 +390,176 @@ test("сценарий из диктовки: союзы, вводные и сл
   assert.ok(rules.includes("word_split"))
   const fixed = applyIssues(text, r.issues, { includeAmbiguous: true }).text
   assert.equal(fixed, "настроиться, чтобы мы получили результаты, например, исправление ошибок и проверять точка")
+})
+
+// ---------------------------------------------------------------- уровень Windows: современный словарь
+
+test("современный встроенный словарь: 575k слов, ИТ-лексика и свежие опечатки", () => {
+  assert.equal(dict.meta.dictionary, "ru-spelling-dictionary@1.0.9")
+  assert.ok(dict.meta.ruWords > 500000, "слов в базовом словаре: " + dict.meta.ruWords)
+  assert.equal(dict.meta.modules[0].source, "bundled")
+  assert.equal(dict.meta.modules[0].removable, false)
+  assert.ok(dict.meta.freqWords >= 30000)
+  const modern =
+    "нейросеть токенизация эмбеддинг кэширование валидация рефакторинг бэкенд фронтенд фреймворк колбэк вебхук пулреквест"
+  const clean = run(modern)
+  assert.equal(clean.issues.length, 0, JSON.stringify(clean.issues))
+  const typo = run("нейросет")
+  const it = typo.issues.find((i) => i.kind === "typo")
+  assert.ok(it, "опечатка найдена")
+  assert.ok(
+    it.candidates.some((c) => c.value === "нейросеть") && it.candidates.some((c) => c.value === "нейросети"),
+    "варианты нейросети/нейросеть: " + it.candidates.map((c) => c.value).join(","),
+  )
+  assert.equal(run("почиму").issues[0].replacement, "почему")
+})
+
+test("современный словарь не ломает спорные места и разорванные слова", () => {
+  const r = run("настроика плагина")
+  const it = r.issues.find((i) => i.kind === "typo")
+  assert.ok(it)
+  assert.equal(it.ambiguous, true)
+  assert.equal(it.candidates[0].value, "настройка")
+  // «исправл ение» — только одна находка word_join, без ложных замен для частей
+  const r2 = run("исправл ение ошибок")
+  assert.equal(r2.issues.length, 1, JSON.stringify(r2.issues))
+  assert.equal(r2.issues[0].kind, "join")
+  assert.equal(fixAll("исправл ение ошибок"), "исправление ошибок")
+})
+
+test("fixPromptForSend: автоисправление за проходы, спорные по флагу, остаток для блокировки", () => {
+  const opts = { spell: dict.spell, freq: dict.freq, commonEn: dict.commonEn }
+  const analyzeFn = (t, extra) => analyze(t, { ...opts, ...extra })
+  const text = "превет я думаю что зделать это"
+  const full = fixPromptForSend(text, analyzeFn, { autoFix: true, includeAmbiguous: true })
+  assert.equal(full.text, "привет я думаю, что сделать это")
+  assert.ok(full.applied >= 3, "применено: " + full.applied)
+  assert.equal(full.remaining, 0)
+  assert.ok(full.changes.length >= 3)
+
+  const confident = fixPromptForSend(text, analyzeFn, { autoFix: true, includeAmbiguous: false })
+  assert.ok(confident.applied >= 1)
+  assert.ok(confident.remaining >= 1, "спорная запятая осталась")
+  assert.ok(!confident.text.includes(", что"), "спорная запятая не применена")
+
+  const off = fixPromptForSend(text, analyzeFn, { autoFix: false })
+  assert.equal(off.text, text)
+  assert.equal(off.applied, 0)
+  assert.ok(off.remaining >= 3)
+})
+
+test("сторонние проверки (checker-модуль): свои находки, защита от мусора и падений", async () => {
+  resetDictionaryCache()
+  const mod = await loadDictionary({ modules: ["./test/fixtures/checker-module/checks.mjs"] }, rootDir)
+  assert.ok(
+    mod.meta.modules.some((m) => m.id === "./test/fixtures/checker-module/checks.mjs" && m.kind === "checker" && m.loaded),
+    JSON.stringify(mod.meta.modules),
+  )
+  assert.equal(mod.checkers.length, 1)
+  const r = analyze("плохое слово тут", {
+    spell: mod.spell,
+    freq: mod.freq,
+    commonEn: mod.commonEn,
+    checkers: mod.checkers,
+  })
+  const ext = r.issues.find((i) => i.kind === "external")
+  assert.ok(ext, JSON.stringify(r.issues))
+  assert.equal(ext.rule, "fixture_word")
+  assert.equal(ext.original, "плохое")
+  assert.equal(ext.replacement, "хорошее")
+  assert.equal(ext.ambiguous, false)
+  assert.equal(applyIssues("плохое слово тут", r.issues, {}).text, "хорошее слово тут")
+
+  // битый/падающий сторонний проверщик не ломает анализ
+  const safe = analyze("привет", {
+    spell: dict.spell,
+    freq: dict.freq,
+    commonEn: dict.commonEn,
+    checkers: [
+      { id: "boom", check() { throw new Error("boom") } },
+      { id: "bad", check() { return [{ start: -1, end: 2, replacement: "x" }, { start: 0, end: 99, original: "привет" }] } },
+    ],
+  })
+  assert.equal(safe.issues.length, 0)
+  resetDictionaryCache()
+})
+
+test("установка пользовательских словарей через GUI-API: копирование, кодировки, включение/отключение", async () => {
+  const tmp = await fs.mkdtemp(path.join(os.tmpdir(), "pf-dict-test-"))
+  try {
+    const project = path.join(tmp, "project")
+    await fs.mkdir(project, { recursive: true })
+    // 1) txt в Windows-1251 («пфслово») + json (UTF-8)
+    const txtFile = path.join(tmp, "мой-словарь.txt")
+    await fs.writeFile(txtFile, Buffer.from([0xef, 0xf4, 0xf1, 0xeb, 0xee, 0xe2, 0xee, 0x0a]))
+    const jsonFile = path.join(tmp, "extra.json")
+    await fs.writeFile(jsonFile, JSON.stringify({ words: ["пфджейсон"] }), "utf8")
+    const added = await installDictionaryPaths(project, [txtFile, jsonFile])
+    assert.equal(added.length, 1)
+    assert.equal(added[0].kind, "words")
+    assert.equal(added[0].words, 2)
+    // 2) Hunspell-пара в KOI8-R («пфхунслово»)
+    const affFile = path.join(tmp, "my.aff")
+    const dicFile = path.join(tmp, "my.dic")
+    await fs.writeFile(affFile, "SET KOI8-R\n")
+    // «пфхунслово» (п=D0 ф=C6 х=C8 у=D5 н=CE с=D3 л=CC о=CF в=D7 о=CF)
+    await fs.writeFile(dicFile, Buffer.concat([Buffer.from("1\n"), Buffer.from([0xd0, 0xc6, 0xc8, 0xd5, 0xce, 0xd3, 0xcc, 0xcf, 0xd7, 0xcf, 0x0a])]))
+    const addedHun = await installDictionaryPaths(project, [affFile, dicFile])
+    assert.equal(addedHun.length, 1)
+    assert.equal(addedHun[0].kind, "hunspell")
+    assert.equal(addedHun[0].words, 1)
+    // 3) JS-проверщик -> .opencode/prompt-fixer-checkers + config.dictionaries
+    const checkFile = path.join(tmp, "my-check.mjs")
+    await fs.writeFile(
+      checkFile,
+      'export default { check(text) { const i = String(text).indexOf("плохо"); return i < 0 ? [] : [{ start: i, end: i + 5, original: "плохо", replacement: "хорошо", ambiguous: false }] } }\n',
+      "utf8",
+    )
+    const addedCheck = await installDictionaryPaths(project, [checkFile])
+    assert.equal(addedCheck.length, 1)
+    assert.equal(addedCheck[0].kind, "module")
+    const cfg = await readProjectConfig(project)
+    assert.ok(cfg.dictionaries.includes(addedCheck[0].id), JSON.stringify(cfg))
+    assert.ok((await fs.stat(path.join(project, ".opencode", "prompt-fixer-checkers"))).isDirectory())
+
+    resetDictionaryCache()
+    const loaded = await loadDictionary({}, project)
+    assert.ok(loaded.spell.correct("пфслово"), "слово из cp1251-списка")
+    assert.ok(loaded.spell.correct("пфджейсон"), "слово из json")
+    assert.ok(loaded.spell.correct("пфхунслово"), "слово из KOI8-R Hunspell")
+    assert.ok(loaded.meta.modules.some((m) => m.id === added[0].id && m.kind === "words"), JSON.stringify(loaded.meta.modules))
+    assert.ok(loaded.meta.modules.some((m) => m.id === addedHun[0].id && m.kind === "hunspell"), JSON.stringify(loaded.meta.modules))
+    const ext = analyze("плохо", { spell: loaded.spell, freq: loaded.freq, commonEn: loaded.commonEn, checkers: loaded.checkers })
+    assert.ok(ext.issues.some((i) => i.kind === "external" && i.replacement === "хорошо"), JSON.stringify(ext.issues))
+
+    // отключение словаря через config.disabledDictionaries
+    await writeProjectConfig(project, { disabledDictionaries: [added[0].id] })
+    resetDictionaryCache()
+    const disabled = await loadDictionary({}, project)
+    assert.ok(disabled.meta.disabled.includes(added[0].id))
+    assert.equal(disabled.spell.correct("пфслово"), false)
+    assert.equal(disabled.spell.correct("пфхунслово"), true)
+    // включение обратно
+    await writeProjectConfig(project, { disabledDictionaries: [] })
+    resetDictionaryCache()
+    const back = await loadDictionary({}, project)
+    assert.ok(back.spell.correct("пфслово"))
+
+    // настройки отправки в конфиге проекта
+    await writeProjectConfig(project, { autoFixOnSend: false, fixAmbiguous: false, allowSendWithErrors: true })
+    const saved = await readProjectConfig(project)
+    assert.equal(saved.autoFixOnSend, false)
+    assert.equal(saved.fixAmbiguous, false)
+    assert.equal(saved.allowSendWithErrors, true)
+    // абсолютный путь к модулю из config.dictionaries
+    const absSpec = path.join(rootDir, "test", "fixtures", "dict-module", "wordlist.mjs")
+    await writeProjectConfig(project, { dictionaries: [absSpec] })
+    resetDictionaryCache()
+    const withSpec = await loadDictionary({}, project)
+    assert.ok(withSpec.meta.modules.some((m) => m.id === absSpec && m.kind === "words" && m.source === "config"), JSON.stringify(withSpec.meta.modules))
+    assert.ok(withSpec.spell.correct("прогрмма"))
+  } finally {
+    resetDictionaryCache()
+    await fs.rm(tmp, { recursive: true, force: true })
+  }
 })

@@ -1,14 +1,23 @@
-// Загрузка русского словаря, частотных списков и подключаемых словарных модулей.
-// Используются только локальные файлы пакета (data/*.txt), npm-зависимости nspell + dictionary-ru
-// и явно подключённые пользователем словарные модули. Сеть не используется.
-import { readFile, readdir, stat } from "node:fs/promises"
+// Загрузка русского словаря, частотных списков и подключаемых словарных модулей/проверок.
+// Базовый словарь — встроенный современный Hunspell-словарь (data/ru-dict, MPL-2.0 / CC-BY-SA-3.0),
+// резерв — npm-пакет dictionary-ru. Используются только локальные файлы пакета, nspell и явно подключённые
+// пользователем модули. Сеть и процессы не используются.
+import { readFile, readdir, stat, mkdir, writeFile } from "node:fs/promises"
 import { createRequire } from "node:module"
 import path from "node:path"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { DEFAULT_WORDS } from "./core.mjs"
 
 const DATA_DIR = new URL("../data/", import.meta.url)
 const MAX_MODULE_WORDS = 400000
 const MAX_MODULES = 10
+const MAX_DICT_FILE_BYTES = 32 * 1024 * 1024
+const MAX_CONFIG_BYTES = 64 * 1024
+const TECH_FREQ = 2500
+const DICT_ROOT_REL = path.join(".opencode", "prompt-fixer-dictionaries")
+const CHECKER_ROOT_REL = path.join(".opencode", "prompt-fixer-checkers")
+const CONFIG_REL = path.join(".opencode", "prompt-fixer-config.json")
+const BASE_DICTIONARY_ID = "ru-spelling-dictionary@1.0.9"
 
 async function readLines(name) {
   try {
@@ -51,8 +60,74 @@ function normalizeWord(word) {
   return w
 }
 
+/** Декодирует текстовый файл: UTF-8 (с BOM или без), при ошибке — Windows-1251. */
+function decodeTextBuffer(buf) {
+  const bytes = Buffer.isBuffer(buf) ? buf : Buffer.from(buf)
+  if (bytes.length >= 3 && bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf) {
+    return bytes.subarray(3).toString("utf8")
+  }
+  try {
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes)
+  } catch {
+    try {
+      return new TextDecoder("windows-1251").decode(bytes)
+    } catch {
+      return bytes.toString("utf8")
+    }
+  }
+}
+
+function detectAffEncoding(affBuf) {
+  const head = Buffer.isBuffer(affBuf) || affBuf instanceof Uint8Array
+    ? Buffer.from(affBuf.buffer, affBuf.byteOffset, Math.min(affBuf.byteLength, 4096)).toString("latin1")
+    : String(affBuf).slice(0, 4096)
+  const m = /^SET[ \t]+([^\s\r\n]+)/mi.exec(head)
+  const raw = m ? m[1].toLowerCase() : "utf-8"
+  if (raw === "utf-8" || raw === "utf8") return "utf-8"
+  if (raw === "koi8-r" || raw === "koi8r") return "koi8-r"
+  if (raw === "koi8-u" || raw === "koi8u") return "koi8-u"
+  if (raw === "windows-1251" || raw === "cp1251" || raw === "microsoft-cp1251") return "windows-1251"
+  return raw
+}
+
+function decodeWith(label, buf) {
+  try {
+    return new TextDecoder(label).decode(buf)
+  } catch {
+    return Buffer.from(buf).toString("utf8")
+  }
+}
+
+/** Приводит пару Hunspell (.aff/.dic) к UTF-8 и `SET UTF-8` (KOI8-R / Windows-1251 тоже понимаем). */
+function normalizeHunspellPair(affIn, dicIn) {
+  const affIsBytes = typeof affIn !== "string"
+  const dicIsBytes = typeof dicIn !== "string"
+  let affText
+  let dicText
+  if (affIsBytes && dicIsBytes) {
+    const enc = detectAffEncoding(affIn)
+    affText = decodeWith(enc, affIn)
+    dicText = decodeWith(enc, dicIn)
+  } else {
+    affText = typeof affIn === "string" ? affIn : decodeWith("utf-8", affIn)
+    dicText = typeof dicIn === "string" ? dicIn : decodeWith("utf-8", dicIn)
+  }
+  affText = String(affText).replace(/^\uFEFF/, "").replace(/^SET[ \t]+\S+[ \t]*\r?$/m, "SET UTF-8")
+  if (!/^SET UTF-8\s*$/m.test(affText)) affText = "SET UTF-8\n" + affText
+  dicText = String(dicText).replace(/^\uFEFF/, "")
+  return { aff: Buffer.from(affText, "utf8"), dic: Buffer.from(dicText, "utf8") }
+}
+
+function parseDicCount(dic) {
+  const bytes = Buffer.isBuffer(dic) || dic instanceof Uint8Array ? dic.subarray(0, 64) : Buffer.from(String(dic).slice(0, 64), "utf8")
+  const first = bytes.toString("utf8").split(/\r?\n/)[0].trim()
+  const n = Number(first)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+}
+
 async function readWordsFile(file) {
-  const text = await readFile(file, "utf8")
+  const buf = await readFile(file)
+  const text = decodeTextBuffer(buf)
   const out = []
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.trim()
@@ -66,9 +141,8 @@ async function readWordsFile(file) {
   return out
 }
 
-async function readWordsJson(file) {
-  const text = await readFile(file, "utf8")
-  const data = JSON.parse(text.replace(/^\uFEFF/, ""))
+function parseWordsJsonText(text) {
+  const data = JSON.parse(String(text).replace(/^\uFEFF/, ""))
   const list = Array.isArray(data) ? data : data && Array.isArray(data.words) ? data.words : []
   const out = []
   for (const item of list) {
@@ -77,6 +151,16 @@ async function readWordsJson(file) {
     if (out.length >= MAX_MODULE_WORDS) break
   }
   return out
+}
+
+async function readWordsJson(file) {
+  return parseWordsJsonText(decodeTextBuffer(await readFile(file)))
+}
+
+async function readHunspellPairFiles(affFile, dicFile) {
+  const [affBuf, dicBuf] = await Promise.all([readFile(affFile), readFile(dicFile)])
+  if (affBuf.length > MAX_DICT_FILE_BYTES || dicBuf.length > MAX_DICT_FILE_BYTES) throw new Error("dictionary file is too large")
+  return normalizeHunspellPair(affBuf, dicBuf)
 }
 
 async function readHunspellPair(dir) {
@@ -91,18 +175,18 @@ async function readHunspellPair(dir) {
   const base = aff.slice(0, -4).toLowerCase()
   const dicMatch = entries.find((f) => f.toLowerCase() === base + ".dic") || entries.find((f) => f.toLowerCase().endsWith(".dic"))
   if (!dicMatch) return null
-  const [affBuf, dicBuf] = await Promise.all([readFile(path.join(dir, aff)), readFile(path.join(dir, dicMatch))])
-  return { aff: affBuf, dic: dicBuf }
+  const pair = await readHunspellPairFiles(path.join(dir, aff), path.join(dir, dicMatch))
+  return pair
 }
 
 async function loadDataFolder(dir) {
   const pair = await readHunspellPair(dir)
-  if (pair) return { kind: "hunspell", hunspell: pair, words: 0 }
+  if (pair) return { kind: "hunspell", hunspell: pair, words: parseDicCount(pair.dic) }
   for (const name of ["words.txt", "words.dic.txt", "words.json"]) {
     try {
       const file = path.join(dir, name)
       const st = await stat(file)
-      if (!st.isFile() || st.size > 32 * 1024 * 1024) continue
+      if (!st.isFile() || st.size > MAX_DICT_FILE_BYTES) continue
       const words = name.endsWith(".json") ? await readWordsJson(file) : await readWordsFile(file)
       if (words.length) return { kind: "words", words }
     } catch {
@@ -112,7 +196,15 @@ async function loadDataFolder(dir) {
   return null
 }
 
-async function loadModuleSpec(spec, projectDir, nspell) {
+function specValidationError(spec) {
+  const s = String(spec == null ? "" : spec).trim()
+  if (!s) return "empty module name"
+  if (s.length > 160 || /[\r\n\0]/.test(s)) return "bad module name"
+  return ""
+}
+
+/** Путь к модулю/пакету: npm-пакет, ./ или ../ от проекта, абсолютный путь или github:owner/repo. */
+async function resolveModuleTarget(spec, projectDir) {
   let target = null
   let kindHint = ""
   if (spec.startsWith("./") || spec.startsWith("../")) {
@@ -126,9 +218,15 @@ async function loadModuleSpec(spec, projectDir, nspell) {
     // github:owner/repo[#ref] — ищем уже склонированную папку в проекте.
     const repo = spec.slice("github:".length).split("#")[0].split("/").pop() || ""
     if (!/^[A-Za-z0-9._-]+$/.test(repo)) throw new Error("bad github spec")
-    target = path.resolve(projectDir || process.cwd(), ".opencode", "prompt-fixer-dictionaries", repo)
+    target = path.resolve(projectDir || process.cwd(), DICT_ROOT_REL, repo)
     kindHint = "path"
+  } else if (path.isAbsolute(spec)) {
+    const root = projectDir ? path.resolve(projectDir) : ""
+    const inside = root && (path.resolve(spec) === root || path.resolve(spec).startsWith(root + path.sep))
+    kindHint = inside ? "path" : "absolute"
+    target = path.resolve(spec)
   } else {
+    const npmName = spec.startsWith("npm:") ? spec.slice(4) : spec
     // npm-пакет (в т.ч. установленный из GitHub: npm install github:owner/repo): ищем в проекте или рядом с плагином.
     const resolvers = []
     if (projectDir) {
@@ -145,7 +243,7 @@ async function loadModuleSpec(spec, projectDir, nspell) {
     }
     for (const req of resolvers) {
       try {
-        target = req.resolve(spec)
+        target = req.resolve(npmName)
         break
       } catch {
         /* try next */
@@ -154,15 +252,22 @@ async function loadModuleSpec(spec, projectDir, nspell) {
     if (!target) throw new Error("dictionary module not installed (npm install <package> in the project)")
     kindHint = "package"
   }
+  return { target, kindHint }
+}
 
+async function loadModuleSpec(spec, projectDir, nspell) {
+  const { target: initialTarget, kindHint } = await resolveModuleTarget(spec, projectDir)
+  let target = initialTarget
   const st = await stat(target)
   if (st.isDirectory()) {
     // Папка с данными (без исполнения кода): .aff/.dic, words.txt, words.json.
     const data = await loadDataFolder(target)
-    if (data) return { ...data, source: kindHint === "package" ? "package" : "folder", target }
+    if (data) {
+      return { ...data, source: kindHint === "package" ? "package" : "path", target }
+    }
     // Пакет-папка: ищем точку входа.
     let entry = null
-    for (const name of ["index.mjs", "index.js"]) {
+    for (const name of ["index.mjs", "index.js", "index.cjs"]) {
       try {
         const f = path.join(target, name)
         if ((await stat(f)).isFile()) {
@@ -177,21 +282,27 @@ async function loadModuleSpec(spec, projectDir, nspell) {
     target = entry
   }
 
-  // JS-модуль (npm-пакет или явный путь): поддерживаем { aff, dic }, { words }, массив слов или spell-объект.
+  // JS-модуль (npm-пакет или явный путь): поддерживаем { aff, dic }, { words }, массив слов,
+  // spell-объект { correct, suggest } и проверщик { check(text) -> issue[] }.
   const mod = await import(pathToFileURL(target).href + "?pf=" + Date.now())
-  const exp = mod && mod.default !== undefined ? mod.default : mod
-  const aff = (exp && typeof exp === "object" && exp.aff) || (mod && mod.aff)
-  const dic = (exp && typeof exp === "object" && exp.dic) || (mod && mod.dic)
+  const ns = mod || {}
+  const exp = ns.default !== undefined ? ns.default : ns
+  const checkFn =
+    (exp && typeof exp.check === "function" && exp.check.bind(exp)) ||
+    (typeof ns.check === "function" ? ns.check.bind(ns) : null)
+  const aff = (exp && typeof exp === "object" && exp.aff) || ns.aff
+  const dic = (exp && typeof exp === "object" && exp.dic) || ns.dic
   if (aff && dic) {
-    const spell = nspell({ aff, dic })
-    return { kind: "hunspell", hunspell: { aff, dic }, spell, words: 0, source: kindHint || "module", target }
+    const pair = normalizeHunspellPair(aff, dic)
+    const spell = nspell(pair)
+    return { kind: "hunspell", hunspell: pair, spell, words: parseDicCount(pair.dic), check: checkFn, source: kindHint || "module", target }
   }
   const wordList = Array.isArray(exp)
     ? exp
     : exp && Array.isArray(exp.words)
       ? exp.words
-      : Array.isArray(mod && mod.words)
-        ? mod.words
+      : Array.isArray(ns.words)
+        ? ns.words
         : null
   if (wordList) {
     const words = []
@@ -201,17 +312,21 @@ async function loadModuleSpec(spec, projectDir, nspell) {
       if (words.length >= MAX_MODULE_WORDS) break
     }
     if (!words.length) throw new Error("word list module is empty")
-    return { kind: "words", words, source: kindHint || "module", target }
+    return { kind: "words", words, check: checkFn, source: kindHint || "module", target }
   }
   if (exp && typeof exp.correct === "function") {
-    return { kind: "spell", spell: exp, words: 0, source: kindHint || "module", target }
+    const check = checkFn || (typeof exp.check === "function" ? exp.check.bind(exp) : null)
+    return { kind: "spell", spell: exp, check, source: kindHint || "module", target }
   }
-  throw new Error("unsupported dictionary module format (expected {aff,dic}, {words}, array or spell object)")
+  if (checkFn) {
+    return { kind: "checker", check: checkFn, words: 0, source: kindHint || "module", target }
+  }
+  throw new Error("unsupported module format (expected {aff,dic}, {words}, array, {correct} or {check})")
 }
 
 async function discoverProjectDictionarySpecs(projectDir) {
   if (!projectDir) return []
-  const root = path.resolve(projectDir, ".opencode", "prompt-fixer-dictionaries")
+  const root = path.resolve(projectDir, DICT_ROOT_REL)
   try {
     const entries = await readdir(root, { withFileTypes: true })
     return entries
@@ -238,10 +353,71 @@ function normalizeModules(options) {
   return list
 }
 
+function normalizeSpecList(list, max) {
+  const out = []
+  if (!Array.isArray(list)) return out
+  for (const item of list) {
+    if (typeof item !== "string") continue
+    const s = item.trim()
+    if (!s || s.length > 160 || /[\r\n\0]/.test(s)) continue
+    if (!out.includes(s)) out.push(s)
+    if (out.length >= max) break
+  }
+  return out
+}
+
+/** Читает <project>/.opencode/prompt-fixer-config.json (настройки отправки и подключённые модули). */
+export async function readProjectConfig(projectDir) {
+  const empty = { dictionaries: [], disabledDictionaries: [] }
+  if (!projectDir || typeof projectDir !== "string") return empty
+  try {
+    const file = path.join(path.resolve(projectDir), CONFIG_REL)
+    const st = await stat(file)
+    if (!st.isFile() || st.size > MAX_CONFIG_BYTES) return empty
+    const raw = JSON.parse((await readFile(file, "utf8")).replace(/^\uFEFF/, ""))
+    if (!raw || typeof raw !== "object") return empty
+    const out = {
+      dictionaries: normalizeSpecList(raw.dictionaries, MAX_MODULES),
+      disabledDictionaries: normalizeSpecList(raw.disabledDictionaries, 64),
+    }
+    if (typeof raw.autoFixOnSend === "boolean") out.autoFixOnSend = raw.autoFixOnSend
+    if (typeof raw.fixAmbiguous === "boolean") out.fixAmbiguous = raw.fixAmbiguous
+    if (typeof raw.allowSendWithErrors === "boolean") out.allowSendWithErrors = raw.allowSendWithErrors
+    return out
+  } catch {
+    return empty
+  }
+}
+
+/** Обновляет <project>/.opencode/prompt-fixer-config.json только известными ключами (без текста промптов). */
+export async function writeProjectConfig(projectDir, patch = {}) {
+  if (!projectDir || typeof projectDir !== "string") throw new Error("project directory is not available")
+  const dir = path.resolve(projectDir)
+  const cur = await readProjectConfig(dir)
+  const next = {
+    dictionaries: cur.dictionaries.slice(),
+    disabledDictionaries: cur.disabledDictionaries.slice(),
+  }
+  if (typeof cur.autoFixOnSend === "boolean") next.autoFixOnSend = cur.autoFixOnSend
+  if (typeof cur.fixAmbiguous === "boolean") next.fixAmbiguous = cur.fixAmbiguous
+  if (typeof cur.allowSendWithErrors === "boolean") next.allowSendWithErrors = cur.allowSendWithErrors
+  if (Array.isArray(patch.dictionaries)) next.dictionaries = normalizeSpecList(patch.dictionaries, MAX_MODULES)
+  if (Array.isArray(patch.disabledDictionaries)) next.disabledDictionaries = normalizeSpecList(patch.disabledDictionaries, 64)
+  for (const key of ["autoFixOnSend", "fixAmbiguous", "allowSendWithErrors"]) {
+    if (typeof patch[key] === "boolean") next[key] = patch[key]
+  }
+  const file = path.join(dir, CONFIG_REL)
+  await mkdir(path.dirname(file), { recursive: true })
+  await writeFile(file, JSON.stringify(next, null, 2) + "\n", "utf8")
+  return next
+}
+
 function makeCompositeSpell(baseSpell, extra, wordSet) {
   return {
     correct(word) {
       const w = String(word == null ? "" : word).toLowerCase()
+      if (!w) return false
+      if (wordSet.has(w)) return true
       try {
         if (baseSpell.correct(w)) return true
       } catch {
@@ -254,7 +430,7 @@ function makeCompositeSpell(baseSpell, extra, wordSet) {
           /* ignore */
         }
       }
-      return wordSet.has(w)
+      return false
     },
     suggest(word) {
       const w = String(word == null ? "" : word).toLowerCase()
@@ -286,51 +462,279 @@ function makeCompositeSpell(baseSpell, extra, wordSet) {
   }
 }
 
+async function loadBaseRussian(nspell) {
+  try {
+    const dir = fileURLToPath(new URL("../data/ru-dict/", import.meta.url))
+    const [affBuf, dicBuf] = await Promise.all([readFile(path.join(dir, "ru_RU.aff")), readFile(path.join(dir, "ru_RU.dic"))])
+    const pair = normalizeHunspellPair(affBuf, dicBuf)
+    const spell = nspell(pair)
+    return { spell, aff: pair.aff, dic: pair.dic, entries: parseDicCount(pair.dic), id: BASE_DICTIONARY_ID, license: "MPL-2.0 / CC-BY-SA-3.0", source: "bundled" }
+  } catch {
+    const { default: ru } = await import("dictionary-ru")
+    const pair = normalizeHunspellPair(ru.aff, ru.dic)
+    const spell = nspell(pair)
+    return { spell, aff: pair.aff, dic: pair.dic, entries: parseDicCount(pair.dic), id: "dictionary-ru@3", license: "BSD-3-Clause", source: "npm-fallback" }
+  }
+}
+
+// ------------------------------------------------------------------ установка пользовательских словарей (GUI)
+
+function sanitizeSlug(hint) {
+  return String(hint == null ? "" : hint)
+    .toLowerCase()
+    .replace(/\.[a-z0-9]+$/i, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 40)
+}
+
+async function nextSlug(root, hint, fallback) {
+  let base = sanitizeSlug(hint)
+  if (base.length < 2) base = fallback || "dict-" + Date.now().toString(36)
+  let slug = base
+  let n = 2
+  while (n < 1000) {
+    try {
+      await stat(path.join(root, slug))
+      slug = base + "-" + n++
+    } catch {
+      return slug
+    }
+  }
+  throw new Error("could not pick a folder name for the dictionary")
+}
+
+/**
+ * Копирует выбранные пользователем файлы/папки в проект как данные словаря
+ * (<project>/.opencode/prompt-fixer-dictionaries/<slug>/) или регистрирует
+ * JS-проверщик (<project>/.opencode/prompt-fixer-checkers/<slug>.mjs) в конфиге проекта.
+ * Поддерживаются: папка с .aff/.dic или words.txt/words.json, файлы .aff+.dic, .txt, .json, .mjs/.js/.cjs.
+ */
+export async function installDictionaryPaths(projectDir, paths, options = {}) {
+  if (!projectDir || typeof projectDir !== "string") throw new Error("project directory is not available")
+  const dir = path.resolve(projectDir)
+  const list = []
+  for (const p of Array.isArray(paths) ? paths : []) {
+    if (typeof p !== "string") continue
+    const s = p.trim()
+    if (!s || s.length > 2048 || /[\r\n\0]/.test(s)) continue
+    if (!list.includes(s)) list.push(s)
+    if (list.length >= 32) break
+  }
+  if (!list.length) throw new Error("no paths given")
+
+  const dirPaths = []
+  const affPaths = []
+  const dicPaths = []
+  const wordFiles = []
+  const moduleFiles = []
+  for (const p of list) {
+    const abs = path.resolve(p)
+    let st
+    try {
+      st = await stat(abs)
+    } catch {
+      throw new Error("path not found: " + path.basename(abs))
+    }
+    if (st.isDirectory()) {
+      dirPaths.push(abs)
+      continue
+    }
+    if (!st.isFile()) throw new Error("unsupported path: " + path.basename(abs))
+    if (st.size > MAX_DICT_FILE_BYTES) throw new Error("file is too large: " + path.basename(abs))
+    const ext = path.extname(abs).toLowerCase()
+    if (ext === ".aff") affPaths.push(abs)
+    else if (ext === ".dic") dicPaths.push(abs)
+    else if (ext === ".txt" || ext === ".json") wordFiles.push({ file: abs, ext, hint: path.basename(abs, ext) })
+    else if (ext === ".mjs" || ext === ".js" || ext === ".cjs") moduleFiles.push(abs)
+    else throw new Error("unsupported file type: " + path.basename(abs) + " (use .txt, .json, .aff/.dic or .mjs/.js)")
+  }
+
+  const results = []
+  const dictRoot = path.resolve(dir, DICT_ROOT_REL)
+  const inProject = (p) => p === dir || p.startsWith(dir + path.sep)
+
+  for (const folder of dirPaths) {
+    const data = await loadDataFolder(folder)
+    if (!data) throw new Error("no dictionary data files in folder: " + path.basename(folder))
+    if (folder === dictRoot || folder.startsWith(dictRoot + path.sep)) throw new Error("folder is already inside the dictionary folder")
+    const slug = await nextSlug(dictRoot, path.basename(folder), "dict")
+    const target = path.join(dictRoot, slug)
+    if (!inProject(target)) throw new Error("bad target path")
+    await mkdir(target, { recursive: true })
+    if (data.kind === "hunspell") {
+      await writeFile(path.join(target, "index.aff"), data.hunspell.aff)
+      await writeFile(path.join(target, "index.dic"), data.hunspell.dic)
+      results.push({ id: "./.opencode/prompt-fixer-dictionaries/" + slug, kind: "hunspell", words: data.words || parseDicCount(data.hunspell.dic), slug })
+    } else {
+      await writeFile(path.join(target, "words.txt"), data.words.join("\n") + "\n", "utf8")
+      results.push({ id: "./.opencode/prompt-fixer-dictionaries/" + slug, kind: "words", words: data.words.length, slug })
+    }
+  }
+
+  if (affPaths.length || dicPaths.length) {
+    if (!affPaths.length || !dicPaths.length) throw new Error("Hunspell dictionary needs both .aff and .dic files")
+    const usedDic = new Set()
+    for (const aff of affPaths) {
+      const stem = aff.slice(0, -4).toLowerCase()
+      let dic = dicPaths.find((d) => d.toLowerCase() === stem + ".dic" && !usedDic.has(d))
+      if (!dic) dic = dicPaths.find((d) => path.dirname(d).toLowerCase() === path.dirname(aff).toLowerCase() && !usedDic.has(d))
+      if (!dic) dic = dicPaths.find((d) => !usedDic.has(d))
+      if (!dic) throw new Error("missing .dic pair for " + path.basename(aff))
+      usedDic.add(dic)
+      const pair = await readHunspellPairFiles(aff, dic)
+      const slug = await nextSlug(dictRoot, path.basename(aff, path.extname(aff)), "dict")
+      const target = path.join(dictRoot, slug)
+      if (!inProject(target)) throw new Error("bad target path")
+      await mkdir(target, { recursive: true })
+      await writeFile(path.join(target, "index.aff"), pair.aff)
+      await writeFile(path.join(target, "index.dic"), pair.dic)
+      results.push({ id: "./.opencode/prompt-fixer-dictionaries/" + slug, kind: "hunspell", words: parseDicCount(pair.dic), slug })
+    }
+  }
+
+  if (wordFiles.length) {
+    const all = []
+    for (const w of wordFiles) {
+      const buf = await readFile(w.file)
+      const words = w.ext === ".json" ? parseWordsJsonText(decodeTextBuffer(buf)) : parseWordsFileText(decodeTextBuffer(buf))
+      all.push(...words)
+      if (all.length >= MAX_MODULE_WORDS) break
+    }
+    const words = []
+    const seen = new Set()
+    for (const raw of all) {
+      const w = normalizeWord(raw)
+      if (w && !seen.has(w)) {
+        seen.add(w)
+        words.push(w)
+      }
+      if (words.length >= MAX_MODULE_WORDS) break
+    }
+    if (!words.length) throw new Error("selected file(s) contain no words")
+    const slug = await nextSlug(dictRoot, options.name || wordFiles[0].hint, "words")
+    const target = path.join(dictRoot, slug)
+    if (!inProject(target)) throw new Error("bad target path")
+    await mkdir(target, { recursive: true })
+    await writeFile(path.join(target, "words.txt"), words.join("\n") + "\n", "utf8")
+    results.push({ id: "./.opencode/prompt-fixer-dictionaries/" + slug, kind: "words", words: words.length, slug })
+  }
+
+  if (moduleFiles.length) {
+    const checkerRoot = path.resolve(dir, CHECKER_ROOT_REL)
+    for (const file of moduleFiles) {
+      const st = await stat(file)
+      if (st.size > 1024 * 1024) throw new Error("module is too large: " + path.basename(file))
+      const slug = await nextSlug(checkerRoot, path.basename(file, path.extname(file)), "module")
+      const target = path.join(checkerRoot, slug + ".mjs")
+      if (!inProject(target)) throw new Error("bad target path")
+      await mkdir(checkerRoot, { recursive: true })
+      await writeFile(target, await readFile(file))
+      const spec = "./.opencode/prompt-fixer-checkers/" + slug + ".mjs"
+      const cfg = await readProjectConfig(dir)
+      const specs = cfg.dictionaries.slice()
+      if (!specs.includes(spec)) specs.push(spec)
+      await writeProjectConfig(dir, { dictionaries: specs })
+      results.push({ id: spec, kind: "module", words: 0, slug })
+    }
+  }
+  return results
+}
+
+function parseWordsFileText(text) {
+  const out = []
+  for (const raw of String(text).split(/\r?\n/)) {
+    const line = raw.trim()
+    if (!line || line.startsWith("#")) continue
+    for (const part of line.split(/\s+/)) {
+      const w = normalizeWord(part)
+      if (w) out.push(w)
+      if (out.length >= MAX_MODULE_WORDS) return out
+    }
+  }
+  return out
+}
+
+// ------------------------------------------------------------------ загрузка словаря
+
+let basePromise = null
+
+function getBaseDictionary(nspell) {
+  if (!basePromise) {
+    basePromise = loadBaseRussian(nspell).catch((e) => {
+      basePromise = null
+      throw e
+    })
+  }
+  return basePromise
+}
+
 let cached = null
 let cachedKey = ""
 
 /**
- * Ленивая загрузка базового словаря (nspell + dictionary-ru), частот и подключаемых словарных модулей.
- * options: { modules?: string[] } — npm-пакеты, пути от папки проекта или github:owner/repo (склонированные в
- * .opencode/prompt-fixer-dictionaries/<repo>); также автоматически подхватываются папки-данные из
- * <projectDir>/.opencode/prompt-fixer-dictionaries/* (только .aff/.dic, words.txt, words.json — без исполнения JS).
+ * Ленивая загрузка базового словаря, частот и подключаемых словарных модулей/проверок.
+ * options: { modules?: string[] } — npm-пакеты, пути от папки проекта, абсолютные пути или github:owner/repo;
+ * также читает <project>/.opencode/prompt-fixer-config.json и автоматически подхватывает папки-данные из
+ * <project>/.opencode/prompt-fixer-dictionaries/* (только .aff/.dic, words.txt, words.json — без исполнения JS).
  */
 export async function loadDictionary(options = {}, projectDir = "") {
   const opts = options && typeof options === "object" && !Array.isArray(options) ? options : { modules: options }
   const dir = String(opts.projectDir || projectDir || "")
-  const explicit = normalizeModules(opts)
+  const config = await readProjectConfig(dir)
+  const disabled = new Set(config.disabledDictionaries)
+  const explicit = []
+  for (const s of normalizeModules(opts)) explicit.push({ spec: s, source: "options" })
+  for (const s of config.dictionaries) {
+    if (!explicit.some((x) => x.spec === s)) explicit.push({ spec: s, source: "config" })
+  }
   const discovered = await discoverProjectDictionarySpecs(dir)
-  const specs = []
   const items = []
-  for (const s of explicit) {
-    if (specs.includes(s)) continue
-    specs.push(s)
-    items.push({ spec: s, mode: "explicit" })
-    if (specs.length >= MAX_MODULES) break
+  for (const x of explicit) {
+    if (disabled.has(x.spec)) continue
+    if (items.some((i) => i.spec === x.spec)) continue
+    if (items.length >= MAX_MODULES) break
+    items.push({ spec: x.spec, mode: "explicit", source: x.source })
   }
   for (const s of discovered) {
-    if (specs.includes(s)) continue
-    specs.push(s)
-    items.push({ spec: s, mode: "data" })
-    if (specs.length >= MAX_MODULES) break
+    if (disabled.has(s)) continue
+    if (items.some((i) => i.spec === s)) continue
+    if (items.length >= MAX_MODULES) break
+    items.push({ spec: s, mode: "data", source: "project-folder" })
   }
-  const key = JSON.stringify({ dir, explicit, discovered: items.filter((x) => x.mode === "data").map((x) => x.spec) })
+  const key = JSON.stringify({
+    dir,
+    items: items.map((i) => i.spec + "|" + i.mode + "|" + i.source),
+    disabled: [...disabled].sort(),
+  })
   if (cached && cachedKey === key) return cached
 
-  const [{ default: nspell }, { default: ru }, ruLines, enLines] = await Promise.all([
+  const [{ default: nspell }, ruLines, enLines] = await Promise.all([
     import("nspell"),
-    import("dictionary-ru"),
     readLines("ru-freq.txt"),
     readLines("en-common.txt"),
   ])
-  const baseSpell = nspell(ru)
+  const base = await getBaseDictionary(nspell)
   const freq = parseFrequencyLines(ruLines)
   const commonEn = parseWordLines(enLines)
+  // Встроенная современная техническая лексика: правильные слова и умеренный частотный бонус
+  // (чтобы «нейросет» → «нейросеть», «колбэк» и т. п. не считались ошибками).
+  for (const w of DEFAULT_WORDS) {
+    const low = normalizeWord(w)
+    if (low && !freq.has(low)) freq.set(low, TECH_FREQ)
+  }
 
   const extra = []
   const wordSet = new Set()
+  for (const w of DEFAULT_WORDS) {
+    const low = normalizeWord(w)
+    if (low) wordSet.add(low)
+  }
+  const checkers = []
   const seenTargets = new Set()
-  const modules = [{ id: "dictionary-ru@3", kind: "hunspell", words: freq.size, loaded: true, source: "npm" }]
+  const modules = [
+    { id: base.id, kind: "hunspell", words: base.entries, loaded: true, source: base.source, license: base.license, removable: false },
+  ]
   const moduleErrors = []
   for (const item of items) {
     const spec = item.spec
@@ -365,35 +769,51 @@ export async function loadDictionary(options = {}, projectDir = "") {
         })()
         if (!spell) throw new Error("could not build Hunspell dictionary")
         extra.push({ spec, spell })
+        words = Number(mod.words) || parseDicCount(mod.hunspell && mod.hunspell.dic)
       } else if (mod.kind === "spell") {
         extra.push({ spec, spell: mod.spell })
       }
-      modules.push({ id: spec, kind: mod.kind, words, loaded: true, source: mod.source || "module" })
+      if (typeof mod.check === "function") checkers.push({ id: spec, check: mod.check })
+      const source =
+        item.mode === "data"
+          ? "project-folder"
+          : item.source === "config"
+            ? "config"
+            : mod.source === "package"
+              ? "package"
+              : "path"
+      modules.push({ id: spec, kind: mod.kind, words, loaded: true, source, removable: true })
     } catch (e) {
       moduleErrors.push({ id: spec, error: String((e && e.message) || e).slice(0, 200) })
     }
   }
 
-  const spell = specs.length ? makeCompositeSpell(baseSpell, extra, wordSet) : baseSpell
+  const spell = extra.length || wordSet.size ? makeCompositeSpell(base.spell, extra, wordSet) : base.spell
   cached = {
     spell,
-    baseSpell,
+    baseSpell: base.spell,
     freq,
     commonEn,
+    checkers,
     meta: {
-      ruWords: freq.size,
+      dictionary: base.id,
+      license: base.license,
+      ruWords: base.entries,
+      ruLemmas: base.entries,
+      freqWords: freq.size,
       enWords: commonEn.size,
       ruForms: wordSet.size,
-      dictionary: "dictionary-ru@3",
       modules,
       moduleErrors,
+      disabled: [...disabled].sort(),
+      checkers: checkers.map((c) => c.id),
     },
   }
   cachedKey = key
   return cached
 }
 
-/** Сброс кэша (для тестов). */
+/** Сброс кэша (для тестов и после изменения словарей через RPC). */
 export function resetDictionaryCache() {
   cached = null
   cachedKey = ""

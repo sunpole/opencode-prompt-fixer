@@ -1,17 +1,24 @@
 // opencode-prompt-fixer — серверный плагин OpenCode V2 (id: u-prompt-fixer) + RPC для GUI OpenCode Desktop.
-// Проверяет текст промпта (опечатки, раскладка, пробелы, пунктуация) и отдаёт находки GUI;
-// при включённой опции аккуратно исправляет уверенные ошибки в hook "prompt" перед отправкой.
+// Проверяет текст промпта (орфография, раскладка, пробелы, пунктуация), отдаёт находки GUI;
+// при отправке автоисправляет ошибки, а неисправленные — не пропускает (если это не разрешено в настройках).
 // Сеть не используется. Зависимости: встроенные модули Node, @opencode/plugin, nspell, dictionary-ru.
 import { Plugin } from "@opencode/plugin"
 import { Rpc } from "@opencode/plugin/rpc"
 import * as fs from "node:fs/promises"
 import * as path from "node:path"
-import { analyze, applyIssues, VERSION, MAX_TEXT } from "./core.mjs"
-import { loadDictionary } from "./dictionary.mjs"
+import { analyze, fixPromptForSend, VERSION, MAX_TEXT } from "./core.mjs"
+import {
+  loadDictionary,
+  readProjectConfig,
+  writeProjectConfig,
+  installDictionaryPaths,
+  resetDictionaryCache,
+} from "./dictionary.mjs"
 import { RPC_DEFINITION, RPC_ID, RPC_VERSION } from "./rpc-contract.mjs"
 
 const PREFIX = "[prompt-fixer]"
 const PromptFixerRpc = Rpc.define(RPC_DEFINITION)
+const SETTING_KEYS = ["autoFixOnSend", "fixAmbiguous", "allowSendWithErrors"]
 
 function errMsg(e) {
   return String((e && e.message) || e)
@@ -52,7 +59,7 @@ function cleanFixes(list, max = 100) {
   return out
 }
 
-/** Словарные модули из options.dictionaries: имя npm-пакета, путь от проекта или github:owner/repo. */
+/** Словарные модули из options.dictionaries: имя npm-пакета, путь от проекта, абсолютный путь или github:owner/repo. */
 function cleanModuleSpecs(list, max = 10) {
   if (!Array.isArray(list)) return []
   const out = []
@@ -64,6 +71,16 @@ function cleanModuleSpecs(list, max = 10) {
     if (out.length >= max) break
   }
   return out
+}
+
+function cleanModel(input) {
+  const m = input && input.model && typeof input.model === "object" ? input.model : null
+  if (!m || !m.providerID || !m.id) return undefined
+  return {
+    providerID: String(m.providerID),
+    id: String(m.id),
+    ...(m.variant ? { variant: String(m.variant) } : {}),
+  }
 }
 
 /**
@@ -99,16 +116,44 @@ async function readProjectFile(directory) {
   }
 }
 
+function mergeFixes(a, b) {
+  const out = []
+  const seen = new Set()
+  for (const f of [...(Array.isArray(a) ? a : []), ...(Array.isArray(b) ? b : [])]) {
+    if (!f || typeof f !== "object") continue
+    const from = String(f.from == null ? "" : f.from).trim().toLowerCase().slice(0, 64)
+    const to = String(f.to == null ? "" : f.to).trim().slice(0, 64)
+    if (!from || !to || seen.has(from)) continue
+    seen.add(from)
+    out.push({ from, to })
+    if (out.length >= 100) break
+  }
+  return out
+}
+
 export default Plugin.define({
   id: "u-prompt-fixer",
   async setup(ctx) {
     const options = (ctx && ctx.options) || {}
-    const autoFixOnSend = options.autoFixOnSend !== false
-    const fixAmbiguous = options.fixAmbiguous === true
     const preload = options.preload !== false
     const optionFixes = cleanFixes(options.customFixes)
     const dictionaryModules = cleanModuleSpecs(options.dictionaries)
     const projectDirectory = ctx.location && typeof ctx.location.directory === "string" ? ctx.location.directory : ""
+
+    // Настройки отправки: options из opencode.jsonc, поверх них — файл проекта .opencode/prompt-fixer-config.json.
+    // По умолчанию: автоисправление вкл (включая спорные места), отправка с оставшимися ошибками запрещена.
+    let projectConfig = { dictionaries: [], disabledDictionaries: [] }
+    try {
+      projectConfig = await readProjectConfig(projectDirectory)
+    } catch {
+      /* ignore */
+    }
+    const runtime = {
+      autoFixOnSend: typeof projectConfig.autoFixOnSend === "boolean" ? projectConfig.autoFixOnSend : options.autoFixOnSend !== false,
+      fixAmbiguous: typeof projectConfig.fixAmbiguous === "boolean" ? projectConfig.fixAmbiguous : options.fixAmbiguous !== false,
+      allowSendWithErrors:
+        typeof projectConfig.allowSendWithErrors === "boolean" ? projectConfig.allowSendWithErrors : options.allowSendWithErrors === true,
+    }
 
     // История автоисправлений hook при отправке — только в памяти сервера (не пишется на диск и в лог).
     // Нужна GUI-панели, чтобы показать, что именно изменено перед отправкой, и вернуть исходный текст.
@@ -121,7 +166,8 @@ export default Plugin.define({
     }
 
     let dictPromise = null
-    function getDict() {
+    function getDict(force = false) {
+      if (force) dictPromise = null
       if (!dictPromise) {
         dictPromise = loadDictionary({ modules: dictionaryModules, projectDir: projectDirectory }).catch((e) => {
           dictPromise = null
@@ -156,10 +202,12 @@ export default Plugin.define({
         rpcVersion: RPC_VERSION,
         dictionaryLoaded: loaded,
         dictionary: meta,
-        autoFixOnSend,
-        fixAmbiguous,
+        autoFixOnSend: runtime.autoFixOnSend,
+        fixAmbiguous: runtime.fixAmbiguous,
+        allowSendWithErrors: runtime.allowSendWithErrors,
         customFixes: optionFixes.length,
         historyCount: fixHistory.length,
+        hasProject: !!projectDirectory,
       }
     }
 
@@ -175,6 +223,7 @@ export default Plugin.define({
         commonEn: dict.commonEn,
         extraWords: cleanWords(input && input.extraWords),
         customFixes: cleanFixes(input && input.customFixes),
+        checkers: dict.checkers,
         maxIssues: clampInt(input && input.maxIssues, 1, 200, 60),
       })
       return { ok: true, version: VERSION, ...result }
@@ -236,13 +285,7 @@ export default Plugin.define({
         clean.push({ id, original, candidates })
       }
       if (!text.trim() || !clean.length) return { ok: true, choices: {}, resolved: 0, skipped: true }
-      const model = input && input.model && typeof input.model === "object" && input.model.providerID && input.model.id
-        ? {
-            providerID: String(input.model.providerID),
-            id: String(input.model.id),
-            ...(input.model.variant ? { variant: String(input.model.variant) } : {}),
-          }
-        : undefined
+      const model = cleanModel(input)
       try {
         const gen = ctx && ctx.experimental && ctx.experimental.generate
         if (!gen || typeof gen.text !== "function") {
@@ -267,6 +310,139 @@ export default Plugin.define({
       } catch (e) {
         console.error(PREFIX, "resolve failed:", errMsg(e))
         return { ok: false, choices: {}, error: errMsg(e) }
+      }
+    }
+
+    function buildAiPrompt(text, request) {
+      const safeText = String(text).slice(0, MAX_TEXT)
+      const safeReq = String(request).slice(0, 4000)
+      return [
+        "Ты — умный помощник по тексту промпта для ИИ-ассистента (OpenCode).",
+        "Ниже текущий текст, который пользователь набрал в поле ввода (промпт), и запрос пользователя к тебе.",
+        "Если пользователь просит исправить, переписать, улучшить, сократить, дополнить или перевести промпт — верни ТОЛЬКО готовый текст промпта, без пояснений, без Markdown-обёртки и без кавычек.",
+        "Если пользователь задаёт вопрос о промпте — коротко и по делу ответь на вопрос.",
+        "Сохраняй смысл, факты, имена, команды, код и технические термины, если пользователь не попросил иначе.",
+        "",
+        "ТЕКУЩИЙ ПРОМПТ:",
+        "<<<",
+        safeText,
+        ">>>",
+        "",
+        "ЗАПРОС ПОЛЬЗОВАТЕЛЯ:",
+        safeReq,
+      ].join("\n")
+    }
+
+    /** ИИ-помощник: запрос пользователя + текущий текст промпта -> ответ/переписанный промпт (модель из композера). */
+    async function handleAi(input) {
+      const text = input && typeof input.text === "string" ? input.text.slice(0, MAX_TEXT) : ""
+      const request = input && typeof input.request === "string" ? input.request.trim().slice(0, 4000) : ""
+      if (!request) return { ok: false, error: "empty request" }
+      if (!text.trim()) return { ok: false, error: "prompt text is empty" }
+      const model = cleanModel(input)
+      try {
+        const gen = ctx && ctx.experimental && ctx.experimental.generate
+        if (!gen || typeof gen.text !== "function") return { ok: false, error: "generate API unavailable" }
+        const prompt = buildAiPrompt(text, request)
+        const call = model ? gen.text({ prompt, model }) : gen.text({ prompt })
+        const timeout = new Promise((_, reject) => {
+          const t = setTimeout(() => reject(new Error("ai timeout")), 45000)
+          if (typeof t.unref === "function") t.unref()
+        })
+        const result = await Promise.race([call, timeout])
+        const raw = result && typeof result === "object" ? result.text ?? (result.data && result.data.text) ?? "" : String(result || "")
+        const out = String(raw || "").trim().slice(0, 40000)
+        if (!out) return { ok: false, error: "empty model answer" }
+        return { ok: true, text: out }
+      } catch (e) {
+        console.error(PREFIX, "ai failed:", errMsg(e))
+        return { ok: false, error: errMsg(e) }
+      }
+    }
+
+    async function handleSettings(input) {
+      const patch: Record<string, boolean> = {}
+      let changed = false
+      for (const key of SETTING_KEYS) {
+        if (input && typeof input[key] === "boolean" && runtime[key] !== input[key]) {
+          runtime[key] = input[key]
+          patch[key] = input[key]
+          changed = true
+        }
+      }
+      let persisted = false
+      if (changed && projectDirectory) {
+        try {
+          await writeProjectConfig(projectDirectory, patch)
+          persisted = true
+        } catch (e) {
+          return { ok: false, error: errMsg(e), ...runtime }
+        }
+      }
+      return { ok: true, ...runtime, persisted }
+    }
+
+    async function handleDictionaries(input) {
+      const action = input && typeof input.action === "string" ? input.action : ""
+      try {
+        if (action === "list") {
+          const d = await getDict()
+          return { ok: true, dictionary: d.meta, config: await readProjectConfig(projectDirectory) }
+        }
+        if (action === "reload") {
+          resetDictionaryCache()
+          const d = await getDict(true)
+          return { ok: true, dictionary: d.meta, config: await readProjectConfig(projectDirectory) }
+        }
+        if (!projectDirectory) return { ok: false, error: "project directory is not available" }
+        if (action === "addPaths") {
+          const paths = Array.isArray(input.paths) ? input.paths.filter((p) => typeof p === "string").slice(0, 32) : []
+          if (!paths.length) return { ok: false, error: "no paths given" }
+          const added = await installDictionaryPaths(projectDirectory, paths, {
+            name: typeof input.name === "string" ? input.name.slice(0, 64) : undefined,
+          })
+          resetDictionaryCache()
+          const d = await getDict(true)
+          return { ok: true, added, dictionary: d.meta, config: await readProjectConfig(projectDirectory) }
+        }
+        if (action === "addSpec") {
+          const spec = String(input.spec == null ? "" : input.spec).trim()
+          if (!spec || spec.length > 160 || /[\r\n\0]/.test(spec)) return { ok: false, error: "bad module name" }
+          const cur = await readProjectConfig(projectDirectory)
+          const specs = cur.dictionaries.slice()
+          if (!specs.includes(spec)) {
+            if (specs.length >= 10) return { ok: false, error: "too many dictionaries (max 10)" }
+            specs.push(spec)
+            await writeProjectConfig(projectDirectory, { dictionaries: specs })
+          }
+          resetDictionaryCache()
+          const d = await getDict(true)
+          return { ok: true, dictionary: d.meta, config: await readProjectConfig(projectDirectory) }
+        }
+        if (action === "disable" || action === "enable" || action === "removeSpec") {
+          const id = String(input.id == null ? "" : input.id).trim()
+          if (!id || id.length > 256 || /[\r\n\0]/.test(id)) return { ok: false, error: "bad dictionary id" }
+          const cur = await readProjectConfig(projectDirectory)
+          if (action === "disable") {
+            const disabled = cur.disabledDictionaries.slice()
+            if (!disabled.includes(id)) disabled.push(id)
+            await writeProjectConfig(projectDirectory, { disabledDictionaries: disabled })
+          } else if (action === "enable") {
+            await writeProjectConfig(projectDirectory, { disabledDictionaries: cur.disabledDictionaries.filter((x) => x !== id) })
+          } else {
+            await writeProjectConfig(projectDirectory, {
+              dictionaries: cur.dictionaries.filter((x) => x !== id),
+              disabledDictionaries: cur.disabledDictionaries.filter((x) => x !== id),
+            })
+          }
+          resetDictionaryCache()
+          const d = await getDict(true)
+          return { ok: true, dictionary: d.meta, config: await readProjectConfig(projectDirectory) }
+        }
+        return { ok: false, error: "unknown action" }
+      } catch (e) {
+        console.error(PREFIX, "dictionaries action failed:", errMsg(e))
+        return { ok: false, error: errMsg(e) }
       }
     }
 
@@ -297,6 +473,15 @@ export default Plugin.define({
       async history(input) {
         return handleHistory(input)
       },
+      async settings(input) {
+        return handleSettings(input)
+      },
+      async dictionaries(input) {
+        return handleDictionaries(input)
+      },
+      async ai(input) {
+        return handleAi(input)
+      },
     }
 
     try {
@@ -305,63 +490,74 @@ export default Plugin.define({
       console.error(PREFIX, "rpc register failed:", errMsg(e))
     }
 
-    // ---------- автоматическое исправление уверенных ошибок при отправке (hook "prompt") ----------
+    // ---------- автоисправление при отправке и запрет отправки с неисправленными ошибками (hook "prompt") ----------
 
-    if (autoFixOnSend) {
-      try {
-        hookRegistration = await ctx.session.hook("prompt", async (event) => {
-          if (disposed) return
-          const prompt = event && event.prompt ? event.prompt : null
-          const text = prompt && typeof prompt.text === "string" ? prompt.text : ""
-          if (!text.trim() || text.length > MAX_TEXT || !prompt) return
-          if (/^\s*\//.test(text)) return // слэш-команды не трогаем
-          // Не меняем длину текста, если к промпту привязаны упоминания/файлы/скиллы со смещениями.
-          if (Array.isArray(prompt.agents) && prompt.agents.length) return
-          if (Array.isArray(prompt.skills) && prompt.skills.length) return
-          if (Array.isArray(prompt.files) && prompt.files.length) return
-          try {
-            const dict = await getDict()
-            const dir = projectDirectory || (ctx.location && ctx.location.directory ? ctx.location.directory : "")
-            const project = await readProjectFile(dir)
-            const fixes = [...optionFixes, ...project.fixes].filter((f, i, arr) => arr.findIndex((x) => x.from === f.from) === i)
-            const res = analyze(text, {
-              spell: dict.spell,
-              freq: dict.freq,
-              commonEn: dict.commonEn,
-              extraWords: project.words,
-              customFixes: fixes,
-              maxIssues: 80,
-            })
-            if (!res.issues.length) return
-            const applied = applyIssues(text, res.issues, { includeAmbiguous: fixAmbiguous })
-            if (applied.applied > 0 && applied.text !== text) {
-              event.prompt.text = applied.text
-              pushFixHistory({
-                id: "h" + ++historySeq,
-                at: Date.now(),
-                source: "hook",
-                applied: applied.applied,
-                before: text,
-                after: applied.text,
-                changes: (Array.isArray(applied.items) ? applied.items : []).slice(0, 40).map((it) => ({
-                  original: it.original,
-                  replacement: it.value,
-                  rule: it.rule,
-                  kind: it.kind,
-                })),
-              })
-              console.log(PREFIX, `auto-fixed ${applied.applied} issue(s) on send`)
-            }
-          } catch (e) {
-            console.error(PREFIX, "prompt hook failed:", errMsg(e))
+    try {
+      hookRegistration = await ctx.session.hook("prompt", async (event) => {
+        if (disposed) return
+        const prompt = event && event.prompt ? event.prompt : null
+        const text = prompt && typeof prompt.text === "string" ? prompt.text : ""
+        if (!text.trim() || text.length > MAX_TEXT || !prompt) return
+        if (/^\s*\//.test(text)) return // слэш-команды не трогаем
+        // Не меняем длину текста, если к промпту привязаны упоминания/файлы/скиллы со смещениями.
+        if (Array.isArray(prompt.agents) && prompt.agents.length) return
+        if (Array.isArray(prompt.skills) && prompt.skills.length) return
+        if (Array.isArray(prompt.files) && prompt.files.length) return
+        if (!runtime.autoFixOnSend && runtime.allowSendWithErrors) return
+        let plan = null
+        try {
+          const dict = await getDict()
+          const dir = projectDirectory || (ctx.location && ctx.location.directory ? ctx.location.directory : "")
+          const project = await readProjectFile(dir)
+          const fixes = mergeFixes(optionFixes, project.fixes)
+          const analyzeOpts = {
+            spell: dict.spell,
+            freq: dict.freq,
+            commonEn: dict.commonEn,
+            extraWords: project.words,
+            customFixes: fixes,
+            checkers: dict.checkers,
           }
-        })
-      } catch (e) {
-        console.error(PREFIX, "prompt hook register failed:", errMsg(e))
-      }
+          plan = fixPromptForSend(text, (cur, extra) => analyze(cur, { ...analyzeOpts, maxIssues: (extra && extra.maxIssues) || 80 }), {
+            autoFix: runtime.autoFixOnSend,
+            includeAmbiguous: runtime.fixAmbiguous,
+            maxIssues: 80,
+          })
+          if (plan.applied > 0 && plan.text !== text) {
+            event.prompt.text = plan.text
+            pushFixHistory({
+              id: "h" + ++historySeq,
+              at: Date.now(),
+              source: "hook",
+              applied: plan.applied,
+              before: text,
+              after: plan.text,
+              changes: (Array.isArray(plan.changes) ? plan.changes : []).slice(0, 40).map((it) => ({
+                original: it.original,
+                replacement: it.value,
+                rule: it.rule,
+                kind: it.kind,
+              })),
+            })
+            console.log(PREFIX, `auto-fixed ${plan.applied} issue(s) on send`)
+          }
+        } catch (e) {
+          console.error(PREFIX, "prompt hook failed:", errMsg(e))
+          return
+        }
+        if (plan && plan.remaining > 0 && !runtime.allowSendWithErrors) {
+          // Осознанно бросаем ошибку: OpenCode не допускает промпт к модели (fail closed), пока ошибки не исправлены.
+          console.warn(PREFIX, `send blocked: ${plan.remaining} issue(s) remain`)
+          throw new Error(
+            `Prompt Fixer: ${plan.remaining} issue(s) remain after auto-fix. Fix them in the composer or enable "Allow sending with errors" in Prompt Fixer settings.`,
+          )
+        }
+      })
+    } catch (e) {
+      console.error(PREFIX, "prompt hook register failed:", errMsg(e))
     }
 
-    // Прогрев словаря в фоне, чтобы первая проверка не ждала загрузку (~3 с).
+    // Прогрев словаря в фоне, чтобы первая проверка не ждала загрузку (~4 с).
     if (preload) {
       preloadTimer = setTimeout(() => {
         preloadTimer = null
@@ -370,7 +566,10 @@ export default Plugin.define({
       if (typeof preloadTimer.unref === "function") preloadTimer.unref()
     }
 
-    console.log(PREFIX, `v${VERSION} loaded · autoFixOnSend=${autoFixOnSend} · fixAmbiguous=${fixAmbiguous} · rpc=${RPC_ID}`)
+    console.log(
+      PREFIX,
+      `v${VERSION} loaded · autoFixOnSend=${runtime.autoFixOnSend} · fixAmbiguous=${runtime.fixAmbiguous} · allowSendWithErrors=${runtime.allowSendWithErrors} · rpc=${RPC_ID}`,
+    )
 
     return async () => {
       disposed = true

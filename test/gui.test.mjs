@@ -62,6 +62,33 @@ function createHarness() {
   let resolvePick = null
   let locale = "ru"
   const ui = makeUi()
+  const workspaceCalls = []
+  let pickFilesResult = null
+  let pickFolderResult = null
+  const srvSettings = { autoFixOnSend: true, fixAmbiguous: true, allowSendWithErrors: false }
+  const dictModules = [
+    {
+      id: "ru-spelling-dictionary@1.0.9",
+      kind: "hunspell",
+      words: 575484,
+      loaded: true,
+      source: "bundled",
+      removable: false,
+    },
+  ]
+  const dictDisabled = []
+  let aiReply = (input) => ({ ok: true, text: "AI: " + input.text })
+  const buildDictionary = () => ({
+    dictionary: "ru-spelling-dictionary@1.0.9",
+    ruWords: 575484,
+    ruLemmas: 575484,
+    enWords: 5000,
+    freqWords: 30152,
+    modules: dictModules.slice(),
+    moduleErrors: [],
+    disabled: dictDisabled.slice(),
+    checkers: [],
+  })
 
   const composerHandlers = []
   const submittedHandlers = []
@@ -155,26 +182,88 @@ function createHarness() {
                 json: {
                   output: {
                     ok: true,
-                    version: "0.2.0-test",
+                    version: "0.4.0-test",
                     rpcVersion: RPC_VERSION,
                     dictionaryLoaded: true,
-                    dictionary: {
-                      ruWords: 30000,
-                      enWords: 5000,
-                      dictionary: "dictionary-ru@3",
-                      modules: [{ id: "dictionary-ru@3", kind: "hunspell", words: 30000, loaded: true, source: "npm" }],
-                      moduleErrors: [],
-                    },
-                    autoFixOnSend: true,
-                    fixAmbiguous: false,
+                    dictionary: buildDictionary(),
+                    ...srvSettings,
+                    customFixes: 0,
                     historyCount: hookEntries.length,
+                    hasProject: true,
                   },
                 },
               }
             }
+            if (method === "settings") {
+              for (const k of ["autoFixOnSend", "fixAmbiguous", "allowSendWithErrors"]) {
+                if (input && typeof input[k] === "boolean") srvSettings[k] = input[k]
+              }
+              return { ok: true, json: { output: { ok: true, ...srvSettings, persisted: true } } }
+            }
+            if (method === "dictionaries") {
+              const action = String((input && input.action) || "")
+              if (action === "addPaths") {
+                const paths = Array.isArray(input.paths) ? input.paths : []
+                if (paths.some((p) => String(p).includes("fail"))) {
+                  return { ok: true, json: { output: { ok: false, error: "path not found" } } }
+                }
+                const mod = {
+                  id: "./.opencode/prompt-fixer-dictionaries/added-" + (dictModules.length + 1),
+                  kind: "words",
+                  words: 3,
+                  loaded: true,
+                  source: "project-folder",
+                  removable: true,
+                }
+                dictModules.push(mod)
+                return { ok: true, json: { output: { ok: true, added: [mod], dictionary: buildDictionary() } } }
+              }
+              if (action === "addSpec") {
+                const spec = String((input && input.spec) || "")
+                if (!spec) return { ok: true, json: { output: { ok: false, error: "bad module name" } } }
+                const mod = { id: spec, kind: "checker", words: 0, loaded: true, source: "config", removable: true }
+                dictModules.push(mod)
+                return { ok: true, json: { output: { ok: true, dictionary: buildDictionary() } } }
+              }
+              if (action === "disable" || action === "removeSpec") {
+                const id = String((input && input.id) || "")
+                const idx = dictModules.findIndex((m) => m.id === id)
+                if (idx >= 0) {
+                  dictModules.splice(idx, 1)
+                  if (action === "disable" && !dictDisabled.includes(id)) dictDisabled.push(id)
+                }
+                return { ok: true, json: { output: { ok: true, dictionary: buildDictionary() } } }
+              }
+              if (action === "enable") {
+                const id = String((input && input.id) || "")
+                const di = dictDisabled.indexOf(id)
+                if (di >= 0) {
+                  dictDisabled.splice(di, 1)
+                  dictModules.push({ id, kind: "words", words: 2, loaded: true, source: "project-folder", removable: true })
+                }
+                return { ok: true, json: { output: { ok: true, dictionary: buildDictionary() } } }
+              }
+              return { ok: true, json: { output: { ok: true, dictionary: buildDictionary() } } }
+            }
+            if (method === "ai") {
+              const out = typeof aiReply === "function" ? aiReply(input) : aiReply
+              return { ok: true, json: { output: out || { ok: false, error: "empty" } } }
+            }
             return { ok: true, json: { output: { ok: true } } }
           },
           Connected: { Connect: (fn) => serverHandlers.push(fn) },
+        }
+      }
+      if (name === "Workspace") {
+        return {
+          PickFileAsync: async (opts) => {
+            workspaceCalls.push({ kind: "pickFiles", opts })
+            return pickFilesResult
+          },
+          PickDirectoryAsync: async (opts) => {
+            workspaceCalls.push({ kind: "pickFolder", opts })
+            return pickFolderResult
+          },
         }
       }
       if (name === "Composer") {
@@ -313,6 +402,13 @@ function createHarness() {
     setLocale: (id) => { locale = id },
     storeData,
     storeSet: (name, value) => { storeData.set(name, value); for (const fn of storeHandlers.slice()) fn(value) },
+    setPickFiles: (v) => { pickFilesResult = v },
+    setPickFolder: (v) => { pickFolderResult = v },
+    setAiReply: (fn) => { aiReply = fn },
+    workspaceCalls,
+    srvSettings,
+    dictModules,
+    dictDisabled,
     restore,
   }
 }
@@ -341,7 +437,7 @@ test("GUI: слот composer.before, постоянная панель и ком
     const p = h.renderPanel()
     assert.ok(h.textOf(p).includes("Prompt Fixer"))
     const tabLabels = (h.byKey(p, "pfp:tabs").props.items || []).map((x) => x.label)
-    assert.deepEqual(tabLabels, ["Проверка", "История", "Словарь", "Настройки"])
+    assert.deepEqual(tabLabels, ["Проверка", "История", "Словарь", "ИИ", "Настройки"])
     void close
   } finally {
     h.restore()
@@ -613,8 +709,8 @@ test("GUI: панель — подробности проверки, слова�
     await h.settle(30)
     panel = h.renderPanel()
     text = h.textOf(panel)
-    assert.ok(text.includes("v0.2.0-test"), "версия сервера в панели: " + text)
-    assert.ok(text.includes("30000"), "словарь загружен: " + text)
+    assert.ok(text.includes("v0.4.0-test"), "версия сервера в панели: " + text)
+    assert.ok(text.includes("575484"), "словарь загружен: " + text)
 
     // вкладка «Настройки»
     panel = h.panelTab("settings")
@@ -813,7 +909,7 @@ test("GUI: панель скрывается, полосу можно отклю
     const p2 = h.renderPanel()
     const txt = h.textOf(p2)
     assert.ok(txt.includes("Подключённые словари"), txt)
-    assert.ok(txt.includes("dictionary-ru@3"), txt)
+    assert.ok(txt.includes("ru-spelling-dictionary@1.0.9"), txt)
     // вкладка «Словарь» — подсказка про модули из GitHub и папку .opencode/prompt-fixer-dictionaries
     const pc = h.panelTab("custom")
     assert.ok(h.textOf(pc).includes(".opencode/prompt-fixer-dictionaries"), h.textOf(pc))
@@ -873,6 +969,196 @@ test("GUI: «чтото» -> «что-то», свой вариант не сб�
   }
 })
 
+test("GUI: переключатели отправки — автоисправление, спорные, отправка с ошибками", async () => {
+  const h = createHarness()
+  try {
+    h.typeText("превет")
+    await h.settle(40)
+    let panel = h.panelTab("settings")
+    const auto = h.byKey(panel, "pfp:set-autofix")
+    const amb = h.byKey(panel, "pfp:set-fixambiguous")
+    const allow = h.byKey(panel, "pfp:set-allow-errors")
+    assert.ok(auto && amb && allow, "три переключателя отправки в настройках")
+    assert.equal(auto.props.checked, true)
+    assert.equal(amb.props.checked, true)
+    assert.equal(allow.props.checked, false, "по умолчанию отправка с ошибками запрещена")
+    assert.ok(h.textOf(panel).includes("автоисправление при отправке — вкл"), h.textOf(panel))
+    assert.ok(h.textOf(panel).includes("отправка с ошибками — выкл"), h.textOf(panel))
+
+    allow.props.onChange({ checked: true })
+    await h.settle(35)
+    let call = h.rpcLog.filter((c) => c.method === "settings").pop()
+    assert.ok(call, "RPC settings вызван")
+    assert.deepEqual(call.input, { allowSendWithErrors: true })
+    panel = h.renderPanel()
+    assert.equal(h.byKey(panel, "pfp:set-allow-errors").props.checked, true, "состояние из ответа сервера")
+    assert.ok(h.textOf(panel).includes("отправка с ошибками — вкл"), h.textOf(panel))
+    assert.equal(h.srvSettings.allowSendWithErrors, true)
+
+    h.byKey(panel, "pfp:set-autofix").props.onChange({ checked: false })
+    await h.settle(35)
+    call = h.rpcLog.filter((c) => c.method === "settings").pop()
+    assert.deepEqual(call.input, { autoFixOnSend: false })
+    panel = h.renderPanel()
+    assert.equal(h.byKey(panel, "pfp:set-autofix").props.checked, false)
+    assert.ok(h.textOf(panel).includes("автоисправление при отправке — выкл"), h.textOf(panel))
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: словари и проверки — добавление файлов/папки, модуль, отключение и включение", async () => {
+  const h = createHarness()
+  try {
+    h.typeText("превет")
+    await h.settle(40)
+    let panel = h.panelTab("custom")
+    let text = h.textOf(panel)
+    assert.ok(text.includes("Словари и проверки"), text)
+    assert.ok(text.includes("ru-spelling-dictionary@1.0.9"), text)
+    assert.ok(text.includes("встроенный"), text)
+
+    // системный выбор файлов
+    h.setPickFiles(["C:/dict/words.txt", "C:/dict/extra.json"])
+    h.byKey(panel, "pfp:dict-add-files").props.onPress()
+    await h.settle(35)
+    let call = h.rpcLog.filter((c) => c.method === "dictionaries").pop()
+    assert.equal(call.input.action, "addPaths")
+    assert.deepEqual(call.input.paths, ["C:/dict/words.txt", "C:/dict/extra.json"])
+    assert.ok(h.workspaceCalls.some((c) => c.kind === "pickFiles"), "вызван системный выбор файлов")
+    panel = h.renderPanel()
+    text = h.textOf(panel)
+    assert.ok(text.includes("Подключено словарей/проверок: 1"), text)
+    assert.ok(text.includes("added-2"), "новый словарь виден в списке: " + text)
+
+    // отключение и включение
+    const disId = h.dictModules.find((m) => m.id.includes("added-2")).id
+    const dis = h.allNodes(panel).find(
+      (n) => n.type === "button" && String(n.props.key).startsWith("pfp:dict-disable:") && n.props.onPress,
+    )
+    assert.ok(dis, "кнопка отключения есть")
+    dis.props.onPress()
+    await h.settle(35)
+    panel = h.renderPanel()
+    text = h.textOf(panel)
+    assert.ok(h.dictDisabled.includes(disId), "словарь отключён через RPC")
+    assert.ok(text.includes("Отключено: " + disId), text)
+    const en = h.byKey(panel, "pfp:dict-enable:0")
+    assert.ok(en, "кнопка включения для отключённого")
+    en.props.onPress()
+    await h.settle(35)
+    assert.ok(!h.dictDisabled.includes(disId), "словарь включён обратно")
+
+    // папка словаря
+    panel = h.renderPanel()
+    h.setPickFolder("C:/dict/folder")
+    h.byKey(panel, "pfp:dict-add-folder").props.onPress()
+    await h.settle(35)
+    call = h.rpcLog.filter((c) => c.method === "dictionaries").pop()
+    assert.equal(call.input.action, "addPaths")
+    assert.deepEqual(call.input.paths, ["C:/dict/folder"])
+    assert.ok(h.workspaceCalls.some((c) => c.kind === "pickFolder"), "вызван выбор папки")
+
+    // подключение модуля/пакета из поля
+    panel = h.renderPanel()
+    const specField = h.byKey(panel, "pfp:dict-spec")
+    assert.ok(specField && specField.props.editor === h.editors[3], "поле модуля связано с dictSpecEditor")
+    specField.props.editor.SetText("my-checker")
+    h.byKey(h.renderPanel(), "pfp:dict-add-spec").props.onPress()
+    await h.settle(35)
+    call = h.rpcLog.filter((c) => c.method === "dictionaries").pop()
+    assert.equal(call.input.action, "addSpec")
+    assert.equal(call.input.spec, "my-checker")
+    panel = h.renderPanel()
+    text = h.textOf(panel)
+    assert.ok(text.includes("Модуль подключён: my-checker"), text)
+    assert.ok(text.includes("my-checker"), text)
+    assert.equal(h.byKey(panel, "pfp:dict-spec").props.editor.Text(), "", "поле очищено после подключения")
+
+    // ошибка добавления показывается в панели
+    h.setPickFiles(["C:/bad/fail.txt"])
+    h.byKey(panel, "pfp:dict-add-files").props.onPress()
+    await h.settle(35)
+    text = h.textOf(h.renderPanel())
+    assert.ok(text.includes("path not found"), text)
+
+    // повторное нажатие не отправляет второй запрос, пока идёт операция (busy сбрасывается после ответа)
+    const before = h.rpcLog.filter((c) => c.method === "dictionaries").length
+    h.setPickFiles(null)
+    h.byKey(h.renderPanel(), "pfp:dict-add-files").props.onPress()
+    await h.settle(35)
+    assert.equal(h.rpcLog.filter((c) => c.method === "dictionaries").length, before, "отмена выбора ничего не отправляет")
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: ИИ-помощник — запрос с текстом промпта, ответ, замена и отмена", async () => {
+  const h = createHarness()
+  try {
+    await h.settle(20)
+    h.typeText("превет ,как дела?")
+    let tree = await h.settle(45)
+    const aiBtn = h.byKey(tree, "pf:open-ai")
+    assert.ok(aiBtn && aiBtn.type === "button", "кнопка ИИ в полосе над полем ввода")
+    aiBtn.props.onPress()
+    assert.ok(h.layoutOpens.some((o) => o.id === "prompt-fixer"), "панель открывается")
+    let panel = h.renderPanel()
+    let text = h.textOf(panel)
+    assert.ok(text.includes("ИИ-помощник по промпту"), text)
+    const reqField = h.byKey(panel, "pfp:ai-request")
+    assert.ok(reqField && reqField.props.editor === h.editors[2], "поле запроса — aiEditor")
+    assert.ok(h.byKey(panel, "pfp:ai-quick:0"), "быстрые пресеты есть")
+
+    h.setAiReply(() => ({ ok: true, text: "Привет, как дела? (улучшено)" }))
+    reqField.props.editor.SetText("перепиши и исправь")
+    h.byKey(h.renderPanel(), "pfp:ai-ask").props.onPress()
+    await h.settle(40)
+    let call = h.rpcLog.find((c) => c.method === "ai")
+    assert.ok(call, "RPC ai вызван")
+    assert.equal(call.input.text, "превет ,как дела?", "ИИ получает текущий текст промпта")
+    assert.equal(call.input.request, "перепиши и исправь")
+    assert.deepEqual(call.input.model, { providerID: "prov", id: "mod" })
+    panel = h.renderPanel()
+    text = h.textOf(panel)
+    assert.ok(text.includes("Ответ ИИ"), text)
+    assert.ok(text.includes("Привет, как дела? (улучшено)"), text)
+    h.byKey(panel, "pfp:ai-apply").props.onPress()
+    assert.equal(h.composerState.text, "Привет, как дела? (улучшено)")
+    tree = await h.settle(45)
+    text = h.textOf(tree)
+    assert.ok(text.includes("Промпт заменён ответом ИИ"), text)
+    const undo = h.byKey(tree, "pf:undo")
+    assert.ok(undo, "замену промпта можно отменить")
+    undo.props.onPress()
+    assert.equal(h.composerState.text, "превет ,как дела?")
+    await h.settle(40)
+
+    // быстрый пресет и ошибка ИИ
+    h.setAiReply(() => ({ ok: false, error: "generate API unavailable" }))
+    panel = h.panelTab("ai")
+    h.byKey(panel, "pfp:ai-quick:0").props.onPress()
+    await h.settle(40)
+    const presetCall = h.rpcLog.filter((c) => c.method === "ai").pop()
+    assert.ok(String(presetCall.input.request).length > 8, "пресет ушёл запросом")
+    assert.equal(presetCall.input.text, "превет ,как дела?")
+    panel = h.renderPanel()
+    text = h.textOf(panel)
+    assert.ok(text.includes("generate API unavailable"), text)
+    assert.ok(text.includes("ИИ не ответил"), text)
+
+    // пустое поле ввода: запрос к ИИ не уходит
+    const countAi = h.rpcLog.filter((c) => c.method === "ai").length
+    h.typeText("")
+    h.byKey(h.renderPanel(), "pfp:ai-quick:1").props.onPress()
+    await h.settle(30)
+    assert.equal(h.rpcLog.filter((c) => c.method === "ai").length, countAi, "без текста промпта ИИ не вызывается")
+    assert.ok(h.textOf(h.render()).includes("Сначала введите текст"), h.textOf(h.render()))
+  } finally {
+    h.restore()
+  }
+})
+
 test("GUI: локаль EN и полнота ключей ru/en", async () => {
   const h = createHarness()
   try {
@@ -900,13 +1186,17 @@ test("GUI: локаль EN и полнота ключей ru/en", async () => {
   }
   for (const dyn of [
     "kind.typo", "kind.layout", "kind.punct", "kind.space", "kind.split", "kind.join", "kind.repeat",
-    "kind.brand", "kind.grammar", "kind.custom", "hint.modeAsk", "hint.modeAuto",
+    "kind.brand", "kind.grammar", "kind.custom", "kind.external", "hint.modeAsk", "hint.modeAuto",
     "rule.spelling", "rule.brand", "rule.custom", "rule.tsya", "rule.commaBefore", "rule.commaBut",
-    "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin", "rule.repeatedWord", "rule.layout",
+    "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin", "rule.repeatedWord", "rule.layout", "rule.external",
   ]) {
     assert.ok(ru[dyn] && en[dyn], dyn)
   }
-  for (const k of ["issue.position", "notice.fixed", "notice.askAmbiguous", "notice.hookFixed", "panel.title", "panel.tabHistory", "custom.label"]) {
+  for (const k of [
+    "issue.position", "notice.fixed", "notice.askAmbiguous", "notice.hookFixed", "panel.title", "panel.tabHistory", "custom.label",
+    "panel.tabAi", "dict.sectionTitle", "dict.addFiles", "dict.addFolder", "dict.addModule", "panel.setAutoFix",
+    "panel.setFixAmbiguous", "panel.setAllowErrors", "ai.heading", "ai.ask", "ai.apply", "ai.busy", "ai.quickFix",
+  ]) {
     assert.ok(ru[k] && en[k], k)
   }
 })
@@ -926,8 +1216,8 @@ test("манифест GUI, package.json и RPC-контракт согласо�
   assert.ok(pkg.dependencies.nspell && pkg.dependencies["dictionary-ru"] && pkg.dependencies["@opencode/plugin"])
 
   assert.equal(RPC_ID, "u-prompt-fixer")
-  assert.equal(RPC_VERSION, 2)
-  assert.deepEqual(RPC_METHODS, ["status", "analyze", "resolve", "history"])
+  assert.equal(RPC_VERSION, 3)
+  assert.deepEqual(RPC_METHODS, ["status", "analyze", "resolve", "history", "settings", "dictionaries", "ai"])
   assert.deepEqual(Object.keys(RPC_DEFINITION.methods).sort(), RPC_METHODS.slice().sort())
   assert.deepEqual(RPC_DEFINITION.methods.analyze.input.required, ["text"])
   assert.deepEqual(RPC_DEFINITION.methods.resolve.input.required, ["text", "items"])
@@ -935,6 +1225,12 @@ test("манифест GUI, package.json и RPC-контракт согласо�
   assert.equal(RPC_DEFINITION.methods.resolve.input.properties.items.items.properties.candidates.minItems, 2)
   assert.ok(RPC_DEFINITION.methods.history)
   assert.equal(RPC_DEFINITION.methods.history.input.properties.limit.maximum, 20)
+  assert.equal(RPC_DEFINITION.methods.settings.input.additionalProperties, false)
+  assert.ok(RPC_DEFINITION.methods.settings.input.properties.allowSendWithErrors)
+  assert.deepEqual(RPC_DEFINITION.methods.dictionaries.input.required, ["action"])
+  assert.ok(RPC_DEFINITION.methods.dictionaries.input.properties.action.enum.includes("addPaths"))
+  assert.deepEqual(RPC_DEFINITION.methods.ai.input.required, ["text", "request"])
+  assert.equal(RPC_DEFINITION.methods.ai.input.properties.request.maxLength, 4000)
 })
 
 test("статическая проверка: в коде плагина нет сети, процессов и eval", () => {

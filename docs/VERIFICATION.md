@@ -1,10 +1,46 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.3.0)
+# Verification record — Prompt Fixer (0.1.0 → 0.4.0)
 
-Date: 2026-12-22. Environment: Windows 11, Node.js v26.14.0, npm 11.21.3, OpenCode 2.6.6 (server and Desktop-bundled
-CLI 2.6.7), OpenCode Desktop 2.6.6, model `opencode-go/deepseek-v4.1-flash`. Plugin version **0.3.0**
-(`v0.3.0` tag; previous tags `v0.1.0`, `v0.1.1`, `v0.2.0`). Earlier 0.1.x/0.2.0 checks are kept below for history.
+Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode 2.6.6. Plugin version **0.4.0** (not yet
+published to npm/GitHub; prepared locally on branch `feat/0.4.0-smart-send`). Previous published version: 0.3.0
+(`v0.3.0` tag). Earlier 0.1.x–0.3.0 checks are kept below for history.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.4.0 — modern dictionary, fail-closed send, dictionaries GUI, AI assistant
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **52/52**: 32 engine tests (`test/core.test.mjs`) + 20 GUI/mock-host/manifest/RPC v3/static-guard tests (`test/gui.test.mjs`); `version:check` OK 0.4.0 |
+| `npm pack --dry-run` | PASS | 30 files, 3,439,637 B packed / 13,353,449 B unpacked; includes `data/ru-dict/{ru_RU.aff,ru_RU.dic,LICENSE,README.md}` (not yet published) |
+| `node --check` | PASS | `src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`, `gui/init.js` parse |
+| Locales / static guard | PASS | `ru.json` and `en.json` both have 195 keys with equal sets; all literal/dynamic keys exist; no network/process/eval/`http(s)://` patterns in plugin code; fixed corrupted EN strings from 0.3.0 |
+| Live OpenCode 2.6.6 server (isolated `XDG_CONFIG_HOME`, local plugin path, port 28940) | PASS | `status` → `version 0.4.0, rpcVersion 3, dictionaryLoaded true, dictionary.dictionary "ru-spelling-dictionary@1.0.9", ruWords 575484, freqWords 30152, modules [{id:"ru-spelling-dictionary@1.0.9", kind:"hunspell", words:575484, source:"bundled", license:"MPL-2.0 / CC-BY-SA-3.0", removable:false}], autoFixOnSend true, fixAmbiguous true, allowSendWithErrors false, hasProject true` |
+| Live `analyze` | PASS | `analyze("превет я думаю что нейросет колбэк")` → 3 findings: `превет → привет` (typo, confident, candidates привет/пресет/…), comma before «что» (ambiguous), `нейросет → нейросети/нейросеть/нейронет` (ambiguous) |
+| Live `settings` | PASS | `settings({fixAmbiguous:false, allowSendWithErrors:false})` → `{ok:true, autoFixOnSend:true, fixAmbiguous:false, allowSendWithErrors:false, persisted:true}`; `settings({})` reads the same; written to `<project>/.opencode/prompt-fixer-config.json` (`fixAmbiguous: false`) |
+| Live `dictionaries addPaths` | PASS | temp `words.txt` (`пфживойслово`, `моёслово`) → `added: [{id:"./.opencode/prompt-fixer-dictionaries/words", kind:"words", words:2, slug:"words"}]`, file copied into project; `analyze("пфживойслово и превет")` reports only `превет → привет`; `disable` → `disabled` contains id, `modules` only base; `enable` → module back |
+| Live `ai` | PASS | `ai({text:"превет ,как дела?", request:"Исправь ошибки и перепиши вежливее"})` → `{ok:true, text:"Исправлено, как дела?"}` (model via OpenCode `experimental.generate.text`) |
+| Live hook: auto-fix on send | PASS | `opencode run --standalone "превет ,как дела? Повтори моё сообщение дословно."` with `fixAmbiguous:true, allowSendWithErrors:false` → exit 0, model answer starts `привет, как дела? Повтори моё сообщение дословно.` |
+| Live hook: fail-closed block | PASS | with `fixAmbiguous:false, allowSendWithErrors:false`, `opencode run --standalone "я думаю что он придет. Ответь одним словом: ок"` → exit 1, `Error: UnexpectedStatus: 500`, model not called (prompt with remaining ambiguous comma did not pass the hook) |
+| Live hook: allow send with errors | PASS | with `fixAmbiguous:false, allowSendWithErrors:true`, the same prompt → exit 0, model answer `ок` (prompt admitted unchanged) |
+| Server test processes | PASS | isolated test server PID stopped; temp dirs left in `F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-live-040` (per deletion protocol, not removed) |
+| Visual Desktop window (new AI tab, dictionary tab, send switches) | UNKNOWN | Needs owner reload/visual confirmation in live OpenCode Desktop 2.6.6 |
+| npm publish / GitHub release of 0.4.0 | UNKNOWN | Not performed (owner decision); published npm latest is still 0.3.0 |
+
+### 0.4.0 engine and loader notes
+
+- Base dictionary now `data/ru-dict/ru_RU.aff` + `ru_RU.dic` from `Goudron/ru-spelling-dictionary` v1.0.9 (575,484 entries, KOI8-R converted to UTF-8, hashes checked against the release README: `ru_RU.aff` `AEBB6F2D…`, `ru_RU.dic` `A76C323B…` before conversion; license MPL-2.0 + CC-BY-SA-3.0). First load ~4.1 s, ~349–410 MB RSS; base cached between dictionary reloads (`resetDictionaryCache` keeps the base).
+- Modern lexicon test: `нейросеть токенизация эмбеддинг кэширование валидация рефакторинг бэкенд фронтенд фреймворк колбэк вебхук пулреквест` → 0 findings; `нейросет` candidates include `нейросети`/`нейросеть`; `почиму → почему`.
+- Hyphen non-frequency penalty: `настроика` candidates `[настройка, настроила, настрои-ка, настрои ка]`, top `настройка`; glued particles `чтото/ктото/както/гдето/когдато/коечто` stay confident (`что-то`, `кто-то`, `как-то`, `где-то`, `когда-то`, `кое-что`).
+- Broken word: `исправл ение ошибок` → exactly 1 finding `word_join` (`исправление`), parts are not suggested separately; `fixAll` → `исправление ошибок`.
+- Checker module fixture (`test/fixtures/checker-module/checks.mjs`, `check(text)` → `плохое → хорошее`): loaded as `kind:"checker"`, `analyze` includes `kind:"external", rule:"fixture_word"`, apply gives `хорошее слово тут`; throwing/out-of-range checkers do not break analysis.
+- Dictionary install test: `.txt` in Windows-1251 (`пфслово`) + `.json` (`пфджейсон`) merged into `words.txt`; KOI8-R `.aff/.dic` pair (`пфхунслово`) copied as UTF-8 `index.aff/index.dic`; JS checker copied to `.opencode/prompt-fixer-checkers/` and registered in config; `disabledDictionaries` disables and re-enables; `writeProjectConfig/readProjectConfig` round-trips send settings; absolute path in config loads a wordlist module with `source:"config"`.
+- `fixPromptForSend`: full pass on `превет я думаю что зделать это` → `привет я думаю, что сделать это` (applied 3, remaining 0); with `includeAmbiguous:false` confident fixes applied, ambiguous comma remains (`remaining >= 1`); with `autoFix:false` text unchanged, `applied 0`, `remaining >= 3`.
+
+### 0.4.0 GUI mock-host notes (`test/gui.test.mjs`)
+
+- Settings tab has switches `pfp:set-autofix`, `pfp:set-fixambiguous`, `pfp:set-allow-errors`; defaults read from server status (`true/true/false`); changing sends `settings` RPC (`{allowSendWithErrors:true}` / `{autoFixOnSend:false}`), updates switch from server answer and shows `отправка с ошибками — вкл`.
+- Dictionary tab: base `ru-spelling-dictionary@1.0.9` shown with «встроенный»; «Добавить файлы…» calls `Workspace.PickFileAsync` → RPC `dictionaries {action:"addPaths", paths:[...]}`, new module appears; «Отключить» → `disable`, notice `Отключено: <id>`, disabled section with «Включить» → `enable`; «Добавить папку…» calls `Workspace.PickDirectoryAsync`; module field (`dictSpecEditor`, 4th editor) → `addSpec` and clears; error from server shows `path not found` in panel; cancelled picker sends nothing.
+- AI tab: bar button `pf:open-ai` opens panel on `ai`; stats + request field (`aiEditor`, 3rd editor) + 5 quick presets; «Спросить ИИ» sends `ai {text of composer, request, model:{providerID:"prov", id:"mod"}}`; answer rendered, «Заменить промпт» replaces composer text, notice «Промпт заменён ответом ИИ», «Вернуть как было» restores `превет ,как дела?`; quick preset sends preset request; failed answer shows `ИИ не ответил: generate API unavailable`; empty composer does not call `ai` and shows «Сначала введите текст…».
 
 ## 0.3.0 — npm publication and active install
 
