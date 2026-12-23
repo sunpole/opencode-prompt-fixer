@@ -106,6 +106,7 @@ function createHarness() {
     let value = String(initial == null ? "" : initial)
     const handlers = []
     let ver = 0
+    let focused = false
     return {
       Text: () => value,
       SetText: (t) => {
@@ -121,9 +122,19 @@ function createHarness() {
       Undo: () => {},
       Redo: () => {},
       Version: () => ver,
-      Focus: () => {},
-      Blur: () => {},
-      Focused: () => false,
+      Focus: () => {
+        if (!focused) {
+          focused = true
+          ver++
+        }
+      },
+      Blur: () => {
+        if (focused) {
+          focused = false
+          ver++
+        }
+      },
+      Focused: () => focused,
       Changed: { Connect: (fn) => handlers.push(fn) },
     }
   }
@@ -352,7 +363,20 @@ function createHarness() {
     Module._load = originalLoad
   }
 
-  const view = { Memo: (_k, _v, fn) => fn(), Handler: (fn) => fn, dark: true, reducedMotion: false }
+  const memoCalls = []
+  const view = {
+    Memo: (k, v, fn) => {
+      memoCalls.push({ key: String(k), version: String(v) })
+      return fn()
+    },
+    Handler: (fn) => fn,
+    dark: true,
+    reducedMotion: false,
+  }
+  const memoVersion = (key) => {
+    for (let i = memoCalls.length - 1; i >= 0; i--) if (memoCalls[i].key === key) return memoCalls[i].version
+    return ""
+  }
   const render = (props = { draft: true, sessionId: "ses1" }) => {
     assert.ok(slotSpec, "слот не зарегистрирован")
     return slotSpec.render(view, props)
@@ -397,7 +421,7 @@ function createHarness() {
   return {
     ctx, ui, slotSpec, panelSpec, commands, rpcLog, layoutOpens, layoutCalls, hookEntries, editors,
     render, renderPanel, panelTab, textOf, allNodes, find, byKey, buttonByKey, buttonByText,
-    typeText, submit, settle, composerState,
+    typeText, submit, settle, composerState, memoVersion,
     setResolvePick: (fn) => { resolvePick = fn },
     setLocale: (id) => { locale = id },
     storeData,
@@ -688,6 +712,56 @@ test("GUI: свой вариант — применить, запомнить и
     assert.ok(h.textOf(panel).includes("виндовс  →  Винда"), h.textOf(panel))
     h.byKey(panel, "pfp:rm-fix:0").props.onPress()
     assert.deepEqual(h.storeData.get("settings").customFixes, [])
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: версии редакторов входят в view.Memo — поля ui.field получают фокус в Desktop", async () => {
+  // Регресс anomalyco/opencode#74815: если версия editor.Version() не в ключе view.Memo,
+  // хост кэширует снимок ui.field с focused=false и поле нельзя ни сфокусировать, ни напечатать.
+  const h = createHarness()
+  try {
+    h.typeText("превет")
+    let tree = await h.settle()
+    h.byKey(tree, "pf:review").props.onPress()
+    tree = h.render()
+    const customEd = h.byKey(tree, "pf:custom").props.editor
+    assert.equal(customEd, h.editors[0], "поле «Свой вариант» привязано к customEditor")
+    const slotKey = "prompt-fixer:slot"
+    const v0 = h.memoVersion(slotKey)
+    assert.ok(v0.includes("|e" + customEd.Version()), "версия слота содержит версию customEditor: " + v0)
+    customEd.Focus()
+    h.render()
+    const v1 = h.memoVersion(slotKey)
+    assert.notEqual(v1, v0, "фокус в поле «Свой вариант» меняет версию memo слота: " + v1)
+    customEd.SetText("ошибки")
+    h.render()
+    const v2 = h.memoVersion(slotKey)
+    assert.notEqual(v2, v1, "ввод в поле «Свой вариант» меняет версию memo слота: " + v2)
+    assert.ok(v2.includes("|e" + customEd.Version()), "версия слота содержит актуальный editor.Version: " + v2)
+
+    const panelKey = "prompt-fixer:panel"
+    const cases = [
+      ["custom", "pfp:word-field", 1, "wordEditor"],
+      ["custom", "pfp:dict-spec", 3, "dictSpecEditor"],
+      ["ai", "pfp:ai-request", 2, "aiEditor"],
+    ]
+    for (const [tab, fieldKey, idx, label] of cases) {
+      const panel = h.panelTab(tab)
+      const field = h.byKey(panel, fieldKey)
+      assert.ok(field && field.props.editor === h.editors[idx], label + ": поле связано с редактором")
+      const before = h.memoVersion(panelKey)
+      h.editors[idx].Focus()
+      h.renderPanel()
+      const afterFocus = h.memoVersion(panelKey)
+      assert.notEqual(afterFocus, before, label + ": фокус меняет версию memo панели")
+      h.editors[idx].SetText("тест")
+      h.renderPanel()
+      const after = h.memoVersion(panelKey)
+      assert.notEqual(after, afterFocus, label + ": ввод меняет версию memo панели")
+      assert.ok(after.includes("e" + h.editors[idx].Version()), label + ": актуальная версия в memo: " + after)
+    }
   } finally {
     h.restore()
   }

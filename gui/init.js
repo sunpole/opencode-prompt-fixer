@@ -181,6 +181,17 @@ module.exports = plugin.defineWindow((ctx) => {
     return "";
   }
 
+  // Версия host-редактора (текст/выделение/фокус). Её обязательно включать в версию view.Memo:
+  // иначе Desktop кэширует снимок ui.field с focused=false, и поле не получает фокус и ввод
+  // (см. anomalyco/opencode#74815: Editor.Version в версии memo).
+  function editorVersion(editor) {
+    try {
+      return editor && typeof editor.Version === "function" ? editor.Version() : 0;
+    } catch {
+      return 0;
+    }
+  }
+
   function setEditor(editor, value, field) {
     const s = String(value == null ? "" : value);
     if (field === "custom") {
@@ -1684,6 +1695,7 @@ module.exports = plugin.defineWindow((ctx) => {
       themeScheme,
       props && props.sessionId ? String(props.sessionId) : "-",
       props && props.draft ? "d" : "s",
+      "e" + editorVersion(customEditor),
     ].join("|");
   }
 
@@ -1741,6 +1753,7 @@ module.exports = plugin.defineWindow((ctx) => {
       themeScheme,
       state.panelTab,
       props && props.sessionId ? String(props.sessionId) : "-",
+      "e" + editorVersion(wordEditor) + "." + editorVersion(aiEditor) + "." + editorVersion(dictSpecEditor),
     ].join("|");
   }
 

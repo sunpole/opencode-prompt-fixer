@@ -2,6 +2,11 @@
 
 All notable changes to `opencode-prompt-fixer` are recorded here.
 
+## 0.6.2 - 2026-12-23
+
+- **Fixed «Свой вариант» / plugin text fields not taking focus or keyboard input in OpenCode Desktop 2.6.7.** `view.Memo` versions for the composer slot and side panel did not include `editor.Version()`, so after the first render Desktop kept a cached `focused: false` snapshot of `ui.field` (the same root cause as anomalyco/opencode#74815). `slotVersion` now includes `customEditor.Version()`; `panelVersion` includes `wordEditor.Version()`, `aiEditor.Version()` and `dictSpecEditor.Version()`. Fields accept clicks, caret and typing again; focus/text/undo stay in the host editors.
+- **Tests:** new GUI regression test asserts that editor focus and text edits change the `view.Memo` version for the slot and the panel (Dictionary word/module fields, AI request field); the mock editor now models `Focus`/`Blur`/`Focused`/`Version`. `npm test` **54/54 PASS** (33 engine + 21 GUI). Live check on OpenCode Desktop 2.6.7: clicking «Свой вариант» focuses the field (`hasFocus=true`), typed text appears and Backspace clears it; Dictionary and AI request fields likewise accept focus and input.
+
 ## 0.6.1 - 2026-12-23
 
 - **Far-typo frequency fallback.** Candidate generation now scans the frequency list for same-length words sharing the first/second letter (distance up to 3.2) when the usual one-edit/nspell suggestions miss a frequent word. `оспики`, `осибки`, `ошпики` now offer `ошибки` (for `осибки` it is the top candidate; `оспики` candidates include `ошибки` at the end of the 8-button list). Test added; `npm test` 53/53 PASS.

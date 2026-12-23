@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.6.1"
+export const VERSION = "0.6.2"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 

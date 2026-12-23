@@ -1,6 +1,6 @@
 # Prompt Fixer
 
-[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-52%2F52-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
+[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-54%2F54-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
 
 **OpenCode V2 server plugin + OpenCode Desktop GUI plugin that proofreads Russian prompts before sending: a strict
 Russian dictionary (`dictionary-ru`) + curated modern IT/AI vocabulary, typos, keyboard layout, brand transliterations,
@@ -9,18 +9,17 @@ optional (opt-in) auto-fix on send and blocking while errors remain; dictionarie
 panel (including optional extended `ru-extended` Hunspell dictionary); and an AI prompt assistant that works with the
 text in the composer.**
 
-Статус: **0.6.1 опубликован** — npm `opencode-prompt-fixer@0.6.1` (`latest` = 0.6.1, 30 файлов, 3.5 МБ packed /
-13 969 972 Б unpacked, shasum `4b4e16a52c77018a0430e4f0c32a413ebdd01a77`, integrity
-`sha512-cbWrB5sYa23zamlmbl7Z9c/k+aTFZiOceznQpp+OXJGGuDEWmCYHoTzV1HH9eNTm0mRoQ6cjAmV7aiKzUlPFFg==`),
-GitHub `main` + тег/релиз `v0.6.1`.
-**Главное в 0.6.1:** дальние опечатки по частотному словарю — `оспики`, `осибки`, `ошпики` теперь дают вариант
-**`ошибки`** (у `осибки` — первый, у `оспики` — среди 8 вариантов); строгая база `dictionary-ru@3` (146 269 статей)
-+ 274 современные словоформы + частоты; `лась`/`сино` ловятся, `лиса`/`сено` — норма; правила слитных сочетаний и
-контекста (`незнаю → не знаю`, `врятли → вряд ли`, `попрежнему → по-прежнему`, `вообщем → в общем`,
-`они пишкт → пишут`); расширенный словарь на 575 тыс. слов — опциональный модуль `ru-extended`. По умолчанию
-автоисправление и блокировка отправки выключены — плагин только проверяет и показывает находки. Тесты **53/53 PASS**;
-живая проверка сервера и GUI на OpenCode 2.6.6 пройдена. Установленный глобально плагин — `opencode-prompt-fixer@0.6.1`
-(npm). Чек-лист публикации — `PUBLISHING.md`, проверки — `docs/VERIFICATION.md`, словари — `docs/DICTIONARIES.md`.
+Статус: **0.6.2 опубликован** — npm `opencode-prompt-fixer@0.6.2` (`latest` = 0.6.2), GitHub `main` + тег/релиз `v0.6.2`.
+**Главное в 0.6.2:** исправлен ввод в поля плагина в OpenCode Desktop 2.6.7 — «Свой вариант», поле слова/модуля
+словаря и запрос ИИ снова получают фокус и печатаются (`editor.Version()` добавлен в ключи `view.Memo`; та же причина,
+что в anomalyco/opencode#74815). В 0.6.1: дальние опечатки по частотному словарю — `оспики`, `осибки`, `ошпики` дают
+вариант **`ошибки`**; строгая база `dictionary-ru@3` (146 269 статей) + 274 современные словоформы + частоты;
+`лась`/`сино` ловятся, `лиса`/`сено` — норма; слитные сочетания и контекст (`незнаю → не знаю`, `врятли → вряд ли`,
+`попрежнему → по-прежнему`, `вообщем → в общем`, `они пишкт → пишут`); расширенный словарь — опциональный модуль
+`ru-extended`. По умолчанию автоисправление и блокировка отправки выключены. Тесты **54/54 PASS**; живая проверка
+на OpenCode Desktop 2.6.7: поле «Свой вариант» и поля панели принимают фокус и ввод. Установленный глобально плагин —
+`opencode-prompt-fixer@0.6.2` (npm). Чек-лист публикации — `PUBLISHING.md`, проверки — `docs/VERIFICATION.md`,
+словари — `docs/DICTIONARIES.md`.
 
 OpenCode и OpenCode Desktop развивает команда OpenCode ([opencode.ai](https://opencode.ai)); это неофициальный
 community-плагин, не связанный с командой OpenCode и не одобренный ею.
@@ -195,18 +194,18 @@ community-плагин, не связанный с командой OpenCode и 
 Требования: OpenCode Desktop 2.6.6+ (GUI-контракт 1.22) или сервер OpenCode 2.6.6+; Node.js 20+ — только для тестов.
 Код плагина в сеть не ходит; сетевой вызов делает только OpenCode, когда ИИ-помощник или режим «Авто» просит модель.
 
-1. **npm:** `opencode-prompt-fixer@0.6.1` опубликован (`latest` = 0.6.1):
-   `opencode plugin add opencode-prompt-fixer@0.6.1`. Проверено: `opencode plugin list` →
-   `u-prompt-fixer 0.6.1 opencode-prompt-fixer@0.6.1`, `opencode plugin check` → `u-prompt-fixer 0.6.1 (current)`.
-2. **GitHub:** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.6.1` (тег и релиз `v0.6.1` опубликованы;
-   без `#v0.6.1` поставится последняя версия из `main`).
+1. **npm:** `opencode-prompt-fixer@0.6.2` опубликован (`latest` = 0.6.2):
+   `opencode plugin add opencode-prompt-fixer@0.6.2`. Проверено: `opencode plugin list` →
+   `u-prompt-fixer 0.6.2 opencode-prompt-fixer@0.6.2`, `opencode plugin check` → `u-prompt-fixer 0.6.2 (current)`.
+2. **GitHub:** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.6.2` (тег и релиз `v0.6.2` опубликованы;
+   без `#v0.6.2` поставится последняя версия из `main`).
 3. **Локально из репозитория:** `git clone`, `npm install`, затем:
    - `./scripts/install.ps1` (Windows) или `sh scripts/install.sh` (macOS/Linux) — копирует `src`, `gui`, `data`
      (включая встроенный словарь `data/ru-dict/`), `package.json` и рантайм-зависимости (`nspell`, `dictionary-ru`,
      `is-buffer`) в `~/.config/opencode/plugins/opencode-prompt-fixer`;
    - или добавьте путь к папке проекта в `plugins` глобального `~/.config/opencode/opencode.jsonc` (после
      `npm install`).
-4. Проверить: `opencode plugin list` должен показать `u-prompt-fixer` версии `0.6.1`. OpenCode перезагружает серверные
+4. Проверить: `opencode plugin list` должен показать `u-prompt-fixer` версии `0.6.2`. OpenCode перезагружает серверные
    плагины сам; GUI-панель в открытом окне Desktop может потребовать перезагрузки окна. В Desktop подтвердите
    GUI-часть Prompt Fixer (запрашивает только `server-rpc`).
 
@@ -217,7 +216,7 @@ community-плагин, не связанный с командой OpenCode и 
 {
   "plugins": [
     {
-      "package": "opencode-prompt-fixer@0.6.1",
+      "package": "opencode-prompt-fixer@0.6.2",
       "options": {
         "autoFixOnSend": false,
         "fixAmbiguous": false,
@@ -324,9 +323,9 @@ LanguageTool; см. `CREDITS.md` и `docs/DICTIONARIES.md`.
 - **Composer bar** (`composer.before`): status, Ask/Auto, Fix all, Review/Hide, AI, Panel; error card with up to 8 candidates, custom variant, undo/redo (30 steps). **Side panel** `Prompt Fixer` (470; tabs Check / History / Dictionary / AI / Settings) with save history, send-fix history, custom words/fixes, dictionaries/checks, AI assistant and settings.
 - **Server part** `u-prompt-fixer` (`src/index.ts`): RPC v3 `status`, `analyze`, `resolve`, `history`, `settings`, `dictionaries`, `ai`; optional `session.hook("prompt")` (no-op by default; with `autoFixOnSend: true` fixes findings, with `allowSendWithErrors: false` blocks remaining ones) and in-memory send history (≤ 20 per project). Options: `autoFixOnSend` (`false`), `fixAmbiguous` (`false`), `allowSendWithErrors` (`true`), `preload` (`true`), `customFixes`, `dictionaries`.
 - **Privacy:** prompt text is never logged or written to disk; GUI edit history lives in window memory (≤ 30); hook send history lives in server memory (≤ 20 per project); AI `ai` sends up to 20,000 prompt chars + 4,000 request chars and Auto `resolve` sends up to 4,000 chars + candidates via OpenCode's `experimental.generate.text`; project files written only on explicit user actions contain flags/specs/copied dictionary files, no prompt text. No network calls, no child processes, no `eval` in plugin code. Auto-discovered dictionary folders are data-only; explicit JS modules are trusted code like any npm dependency.
-- **Install:** npm `opencode-prompt-fixer@0.6.1` is published (`latest` = 0.6.1): `opencode plugin add opencode-prompt-fixer@0.6.1`; or `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.6.1`; or clone + `npm install` + `scripts/install.ps1` / `scripts/install.sh` (copies `data/` including the optional extended dictionary), or a local path in `plugins`. Verified: `opencode plugin list` → `u-prompt-fixer 0.6.1 opencode-prompt-fixer@0.6.1`, `opencode plugin check` → current; the npm-cached copy loads with opt-in defaults. Approve the GUI part in Desktop when asked; reload the Desktop window after updating.
-- **Tests:** `npm test` — 53/53 pass (33 engine + 20 GUI). 0.6.0 strict dictionary checked (`лась`/`сино` flagged, `лиса`/`сено` clean, fused phrases/context number); 0.5.0 defaults checked live on OpenCode 2.6.6: `status` returns `version 0.5.0 / rpcVersion 3 / autoFixOnSend false / fixAmbiguous false / allowSendWithErrors true`; default hook does not rewrite or block; opt-in auto-fix/blocking checked in 0.4.0 live runs (`opencode run --standalone`: `UnexpectedStatus: 500` when enabled and remaining; fixed prompt delivered with `fixAmbiguous: true`; allowed with `allowSendWithErrors: true`). 0.4.0 live checks: `status` 0.4.0/rpcVersion 3/575484 words; `analyze` modern typos; `settings` persisted; `dictionaries addPaths`/`disable`/`enable`; `ai` answered. Desktop 2.6.6 visual check — PASS (see Russian section), including the live blocked-send screen (`Checking delivery · server error`, notice `При отправке исправлено: 80`, hook blocks with remaining issues under npm-cached 0.4.0; settings switches toggled via UI/RPC and restored).
-- **Links:** <https://github.com/sunpole/opencode-prompt-fixer> · release `v0.6.1` · npm `opencode-prompt-fixer@0.6.1` · `PUBLISHING.md` · `docs/VERIFICATION.md` · `docs/DICTIONARIES.md`.
+- **Install:** npm `opencode-prompt-fixer@0.6.2` is published (`latest` = 0.6.2): `opencode plugin add opencode-prompt-fixer@0.6.2`; or `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.6.2`; or clone + `npm install` + `scripts/install.ps1` / `scripts/install.sh` (copies `data/` including the optional extended dictionary), or a local path in `plugins`. Verified: `opencode plugin list` → `u-prompt-fixer 0.6.2 opencode-prompt-fixer@0.6.2`, `opencode plugin check` → current; the npm-cached copy loads with opt-in defaults. Approve the GUI part in Desktop when asked; reload the Desktop window after updating.
+- **Tests:** `npm test` — 54/54 pass (33 engine + 21 GUI). 0.6.2: `editor.Version()` is part of the `view.Memo` keys for the slot and panel fields, so «Свой вариант», dictionary word/module fields and the AI request field take focus and input in Desktop 2.6.7 (live check: click focuses the field, typed text appears, Backspace clears; GUI regression test added). 0.6.0 strict dictionary checked (`лась`/`сино` flagged, `лиса`/`сено` clean, fused phrases/context number); 0.5.0 defaults checked live on OpenCode 2.6.6: `status` returns `version 0.5.0 / rpcVersion 3 / autoFixOnSend false / fixAmbiguous false / allowSendWithErrors true`; default hook does not rewrite or block; opt-in auto-fix/blocking checked in 0.4.0 live runs (`opencode run --standalone`: `UnexpectedStatus: 500` when enabled and remaining; fixed prompt delivered with `fixAmbiguous: true`; allowed with `allowSendWithErrors: true`). 0.4.0 live checks: `status` 0.4.0/rpcVersion 3/575484 words; `analyze` modern typos; `settings` persisted; `dictionaries addPaths`/`disable`/`enable`; `ai` answered. Desktop 2.6.6 visual check — PASS (see Russian section), including the live blocked-send screen (`Checking delivery · server error`, notice `При отправке исправлено: 80`, hook blocks with remaining issues under npm-cached 0.4.0; settings switches toggled via UI/RPC and restored).
+- **Links:** <https://github.com/sunpole/opencode-prompt-fixer> · release `v0.6.2` · npm `opencode-prompt-fixer@0.6.2` · `PUBLISHING.md` · `docs/VERIFICATION.md` · `docs/DICTIONARIES.md`.
 - **License:** MIT code; base `dictionary-ru` BSD-3-Clause (LibreOffice/wooorm); optional bundled `ru-spelling-dictionary@1.0.9` MPL-2.0 / CC-BY-SA-3.0 (OpenCorpora, not default); frequency lists CC BY-SA 4.0 (FrequencyWords); third-party dictionary modules keep their own licenses. Rule ideas inspired by Orthos/LanguageTool public docs, no AGPL code copied.
 
 ---
