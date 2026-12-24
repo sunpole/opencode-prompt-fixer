@@ -1,9 +1,11 @@
 # Verification record — Prompt Fixer (0.1.0 → 0.8.0)
 
 Date: 2026-12-24. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
-Latest plugin version **0.8.0** — GitHub `main` contains feature `0ac2e27` + docs, tag/release `v0.8.0`; npm 0.8.0 NOT
-published (agent `npm publish` returned `E404`; owner needs `npm login --auth-type=web` + `npm publish --access public`),
-npm `latest` = 0.6.2. Previous 0.7.0, 0.6.2, 0.6.1, 0.6.0, 0.5.0, 0.4.0.
+Latest plugin version **0.8.0** — GitHub `main` contains feature `0ac2e27` + docs, tag/release `v0.8.0`; npm
+`opencode-prompt-fixer@0.8.0` published as `latest` (2026-12-24 18:00:55Z; 40 files, 18,388,196 B unpacked, shasum
+`1e6f9c191917d67ce498ed23144c48fc31a21661`, integrity
+`sha512-yqKwsckXIvZGrfQwFUrIcKurjdIFNsURF1mOGZUaGSmtuv06qZZTOYVfbKBIYJrU1TFIzm3KUZoJarjkenr51g==`). Previous 0.7.0
+(unpublished), 0.6.2, 0.6.1, 0.6.0, 0.5.0, 0.4.0.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
 
@@ -19,11 +21,11 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 | Subagent roles | PASS | `.opencode/agents/`: `project-manager`, `code-developer`, `code-verifier`, `acceptance-reviewer`; `docs/SUBAGENTS.md`. Strict acceptance rule documented: accept only >= 8.5/10, 8.4 and below returns REWORK. |
 | Independent developer | PASS | `code-developer` updated `README.md`, `README.ru.md`, `README.zh.md`, `docs/DICTIONARIES.md` for 0.8.0 (badge 59/59, status/install, EN/ZH features, API rules, status fields, subagents, licenses); report: no code/locales touched. |
 | Independent verifier | PASS | `code-verifier` report: `npm test` 59/59 PASS, `version:check` OK 0.8.0, `node --check` core/dictionary/init = 0, pack 40 files 5.3 MB, agents/docs/data/dependency present, locales 230/230/230; found docs claiming npm/tag before release (fixed by commits/release) and npm `0.6.2` actual. |
-| Independent acceptance | PASS | `acceptance-reviewer` pass 1: **9.2/10 ACCEPT (>= 8.5)** — requirements (1)–(5) confirmed, npm 0.8.0 awaiting publication noted separately; flagged README premature "npm latest = 0.8.0" (fixed). Final pass after docs fix: **9.5/10 ACCEPT (>= 8.5)** — main `acdc2ad` clean/pushed, tag/release `v0.8.0` on `0ac2e27`, tests 59/59, version 0.8.0, npm latest 0.6.2 / 0.8.0 E404 blocker honestly documented, 4 agents, data and 230-key locales present; gaps: live Desktop 0.8.0 UNKNOWN, npm 0.8.0 owner publication. |
-| Manager final gate | PASS | `project-manager` report: main matches remote, tag `v0.8.0`, all 4 agents + `docs/SUBAGENTS.md` + docs/version 0.8.0 present, tests 59/59 PASS, npm 0.8.0 not published (owner auth needed); stale `main` hash references fixed (now "tag target `0ac2e27`"). |
+| Independent acceptance | PASS | `acceptance-reviewer` pass 1: **9.2/10 ACCEPT (>= 8.5)** — requirements (1)–(5) confirmed, npm 0.8.0 awaiting publication noted separately; flagged README premature "npm latest = 0.8.0" (fixed). Final pass after docs fix: **9.5/10 ACCEPT (>= 8.5)** — main `acdc2ad` clean/pushed, tag/release `v0.8.0` on `0ac2e27`, tests 59/59, version 0.8.0, npm blocker honestly documented at that time, 4 agents, data and 230-key locales present; gaps: live Desktop 0.8.0 UNKNOWN, npm 0.8.0 owner publication (done afterwards, see npm row). |
+| Manager final gate | PASS | `project-manager` report: main matches remote, tag `v0.8.0`, all 4 agents + `docs/SUBAGENTS.md` + docs/version 0.8.0 present, tests 59/59 PASS; noted npm 0.8.0 not yet published and stale hash refs (fixed). |
 | Live Desktop 0.8.0 visual check | UNKNOWN | Not performed in live Desktop window; mock-host tests cover GUI contract. |
 | GitHub release `v0.8.0` | PASS | tag target `0ac2e27`, annotated tag `v0.8.0`, release `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`; docs committed on `main` after the tag. |
-| npm publish `0.8.0` | FAIL (auth) | `npm publish --access public` ran `prepublishOnly` tests 59/59 PASS, packed 40 files / 5.3 MB packed / 18.4 MB unpacked, then failed `E404 Not Found` (not authorized; `npm whoami` = E401); `npm view` stays 0.6.2. Owner step: `npm login --auth-type=web` then `npm publish --access public` in the repo folder. |
+| npm publish `0.8.0` | PASS | After owner `npm login --auth-type=web`, `npm whoami` = `sunpole`; `npm publish --access public` ran `prepublishOnly` (59/59 PASS) and packed 40 files / 5.3 MB packed / 18.4 MB unpacked; first shell attempt returned E404 (auth), publish then surfaced `EOTP` but the registry accepted it at `2026-12-24 18:00:55Z`. Verified via `npm view` + registry: `latest` = `0.8.0`, versions include `0.8.0`, 40 files, 18,388,196 B unpacked, shasum `1e6f9c191917d67ce498ed23144c48fc31a21661`, integrity `sha512-yqKwsckXIvZGrfQwFUrIcKurjdIFNsURF1mOGZUaGSmtuv06qZZTOYVfbKBIYJrU1TFIzm3KUZoJarjkenr51g==`, dependencies include `dictionary-en@^4.0.0`. |
 
 ## 0.7.0 — new-chat panel, spaced phrases, AI quick fix, undo/redo arrows, EN/RU/ZH UI
 

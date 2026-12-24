@@ -2,13 +2,15 @@
 
 ## Current state (2026-12-24)
 
-- **0.8.0 (GitHub released; npm pending owner auth):** `main` contains feature commit `0ac2e27` + docs, annotated
-  tag/release `v0.8.0` (tag target `0ac2e27`)
-  (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`). npm `opencode-prompt-fixer@0.8.0` is **NOT
-  published**: `npm publish --access public` from the agent shell passed `prepublishOnly` (`npm test` 59/59 PASS) and
-  packed 40 files / 5.3 MB packed / 18.4 MB unpacked (shasum `cb111d5059aef7e7a9194124b7237a42335b5202`), then failed
-  `E404 Not Found` because npm auth is missing/expired (`npm whoami` -> E401). `npm view opencode-prompt-fixer version`
-  remains 0.6.2. Owner publishes: `npm login --auth-type=web` then `npm publish --access public` in this folder. **Changes:** English spelling `dictionary-en@4.0.0` (~49,568 Hunspell entries) + `data/en-tech.txt`
+- **0.8.0 (published 2026-12-24):** GitHub `main` contains feature commit `0ac2e27` + docs, annotated tag/release
+  `v0.8.0` (tag target `0ac2e27`) (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`).
+  **npm `opencode-prompt-fixer@0.8.0` PUBLISHED and `latest`:** registry time `2026-12-24 18:00:55Z`, 40 files,
+  5.3 MB packed / 18,388,196 B unpacked, shasum `1e6f9c191917d67ce498ed23144c48fc31a21661`, integrity
+  `sha512-yqKwsckXIvZGrfQwFUrIcKurjdIFNsURF1mOGZUaGSmtuv06qZZTOYVfbKBIYJrU1TFIzm3KUZoJarjkenr51g==`;
+  dependencies include `dictionary-en@^4.0.0`. Note: before the owner logged in (`npm login --auth-type=web`),
+  `npm publish` from the agent shell returned E404 (`npm whoami` E401); after login (`npm whoami` = `sunpole`) publish
+  ran tests 59/59 and uploaded; npm CLI printed an EOTP/web-auth prompt but the registry accepted the tarball (metadata
+  matches the uploaded tarball). **Changes:** English spelling `dictionary-en@4.0.0` (~49,568 Hunspell entries) + `data/en-tech.txt`
   + `en_spelling`/English repeats/code protection; Chinese `data/zh-dict.txt` (349,040 jieba words, MIT) +
   `data/zh-typos.txt` (112 curated typos, MIT) + `zh_typo`/`zh_punctuation`/`zh_spacing`/`repeated_word`/`word_join`;
   localized rules RU/EN/ZH (230 keys each); subagents `.opencode/agents/{project-manager,code-developer,code-verifier,
