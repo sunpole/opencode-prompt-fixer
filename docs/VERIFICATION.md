@@ -1,10 +1,26 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.6.2)
+# Verification record — Prompt Fixer (0.1.0 → 0.7.0)
 
-Date: 2026-12-23. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
-Latest plugin version **0.6.2** — published to npm (`opencode-prompt-fixer@0.6.2`, `latest` = 0.6.2) and GitHub (`main`
-`c5fc6d0`, tag/release `v0.6.2`). Previous versions: 0.6.1, 0.6.0, 0.5.0, 0.4.0 (2026-12-23).
+Date: 2026-12-24. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
+Latest plugin version **0.7.0** — in the GitHub repository (`main`, tag/release `v0.7.0`); npm `latest` is still
+`opencode-prompt-fixer@0.6.2` until the owner publishes 0.7.0 with browser 2FA. Previous versions: 0.6.2, 0.6.1,
+0.6.0, 0.5.0, 0.4.0 (2026-12-23).
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.7.0 — new-chat panel, spaced phrases, AI quick fix, undo/redo arrows, EN/RU/ZH UI
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **57/57** (34 engine + 23 GUI); `version:check` OK 0.7.0 |
+| New chat draft inline panel | PASS (mock host), UNKNOWN (live window) | GUI test `GUI: новый чат (черновик) — полоса и панель работают до первого сообщения`: slot renders for `{draft:true}` without `sessionId`, Panel presses do not call `Layout.OpenPanel`, `pfp:root`/tabs render inside the strip, Settings/AI tabs open inline, close collapses; host source confirms `composer_before_slots(app,p,true)` is rendered on the draft route while `OpenPanel` returns early without an active session. |
+| Misplaced spaces in phrases | PASS | Core test `перепутанные пробелы во фразе: «ка к-то та кможн обыло» → «как-то так можно было»`: exactly 1 `phrase_spacing` (`kind: space`, confident) finding; `applyIssues` and `fixPromptForSend({autoFix:true})` give `как-то так можно было`; edge checks `напиши ка к-то та кможн обыло` → `напиши как-то так можно было`, `мой промпт та кможн обыло` → `мой промпт так можно было`, `пожалуйста проверь ка к-то` → `пожалуйста, проверь как-то`; normal phrases `как-то так можно было`, `за тем домом`, `что то` clean; `исправл ение` remains `word_join`; `прогрмма для компьютера` → `программа для компьютера`; old fused/typo tests pass. |
+| AI quick-fix icon button | PASS (mock host) | GUI test checks `pf:bar-ai-fix` is `iconButton` with `icon: "brain"`, no `text`, `label`/`help`; disabled on empty composer; on press sends RPC `ai` with current prompt, `ai.presetFix` request and composer model; answer applied to composer in one press (notice `Промпт исправлен с помощью ИИ`), undoable. |
+| Undo/redo arrow buttons | PASS (mock host) | GUI test checks header order: `pf:bar-undo` (`arrow-left`) then `pf:bar-redo` (`arrow-right`) then `pf:bar-ai-fix` then `pf:open-ai`; disabled states without history; pressing undo/redo moves composer text `превет` ↔ `Привет`. |
+| Locales EN/RU/ZH | PASS (static + mock host) | `gui/locales/ru.json`, `en.json`, `zh.json` have equal key sets; test renders EN (`Text check is on` → `Found: 1`), ZH (`文本检查已开启` → `发现错误：1`, panel `检查结果：1 / 1`, settings); new keys `action.aiFix`, `action.aiFixHelp`, `ai.fixApplied`, `rule.phraseSpacing` present in all three. |
+| Independent translation reviews | PASS | English interface audited twice by separate subagents; Chinese interface audited four times by separate subagents (all under the development administrator/lead); accepted findings applied (details in CHANGELOG 0.7.0 / `docs/LOCALIZATION.md`). |
+| Trilingual docs | PASS | `README.md` (English), `README.ru.md` (Russian), `README.zh.md` (Simplified Chinese) — full versions; `docs/LOCALIZATION.md`; `package.json files` includes all three READMEs. |
+| Live Desktop 2.6.7 visual check 0.7.0 | UNKNOWN | Not performed in a live Desktop window in this pass; mock-host tests cover the GUI contract. User can reload/approve the GitHub/local 0.7.0 build to confirm visually. |
+| GitHub release `v0.7.0` | PASS (after push) | `main` commit and annotated tag/release `v0.7.0` in `sunpole/opencode-prompt-fixer`; npm 0.7.0 not published (owner 2FA). |
 
 ## 0.6.2 — ui.field focus/input fix (editor.Version in view.Memo)
 

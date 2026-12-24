@@ -1,7 +1,7 @@
 {
   "name": "opencode-prompt-fixer",
-  "version": "0.6.2",
-  "description": "OpenCode V2 plugin (server + Desktop GUI) that proofreads Russian prompts: modern 575k-word dictionary, typos, layout, punctuation, auto-fix and fail-closed send, dictionary/checker management and an AI prompt assistant",
+  "version": "0.7.0",
+  "description": "OpenCode V2 plugin (server + Desktop GUI) that proofreads Russian prompts: modern dictionary, spaced-phrase fixes, typos, layout, punctuation, auto-fix and fail-closed send, dictionary/checker management, AI quick fix, and UI in English, Russian and Chinese",
   "license": "MIT",
   "author": "Anton Mahomedov (sunpole) (https://github.com/sunpole)",
   "repository": {
@@ -27,6 +27,8 @@
     "CREDITS.md",
     "CONTRIBUTING.md",
     "README.md",
+    "README.ru.md",
+    "README.zh.md",
     "CHANGELOG.md",
     "scripts/install.ps1",
     "scripts/install.sh",

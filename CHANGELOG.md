@@ -2,6 +2,23 @@
 
 All notable changes to `opencode-prompt-fixer` are recorded here.
 
+## 0.7.0 - 2026-12-24
+
+- **New chat: the panel works before the first message.** On the new-session draft the host has no active session id yet, so `Layout.OpenPanel` was a silent no-op until the first message created a session. The `composer.before` strip now embeds the full Prompt Fixer panel inline on the draft route when the user presses Panel or AI (tabs, check results, history, dictionaries, AI, settings, close button); switching tabs, closing and the `open-panel` / `toggle-panel` commands work in a fresh chat too. In an active session the side panel behaves as before.
+- **Misplaced spaces inside phrases.** New `phrase_spacing` rule (`kind: space`) detects runs of adjacent Russian words with broken boundaries and re-segments them using dictionary words and frequencies: `ка к-то та кможн обыло` → `как-то так можно было`, `ка к-то` → `как-то`, `та кможн обыло` → `так можно было`, `мой промпт та кможн обыло` → `мой промпт так можно было`. It only handles suspicious runs (unknown words / broken hyphen forms), requires frequent dictionary words and changes at least one original word boundary, so normal phrases (`как-то так можно было`, `за тем домом`, `что то`), `fused_phrase` (`вообщем`), `word_join` (`исправл ение`) and ordinary typos keep their previous behaviour. Confident correction applies with Fix all and auto-fix on send.
+- **AI quick-fix button without text.** The composer bar has a new icon-only button (brain icon, accessible label/tooltip) that sends the composer prompt to the composer model with the fix-spelling/punctuation/typos preset and places the answer into the composer in one press (undoable through history); empty composer disables it, errors show the usual AI error notice.
+- **Undo / redo arrow buttons in the bar.** Two icon-only buttons — `arrow-left` (Undo) and `arrow-right` (Redo) — were added to the composer bar right before the AI quick-fix button, always visible with disabled state when there is nothing to undo/redo; text undo/redo buttons remain in the error card and History tab.
+- **UI in English, Russian and Simplified Chinese.** `gui/locales/en.json`, `gui/locales/ru.json` and new
+  `gui/locales/zh.json` contain the full interface (equal key sets); dictionary kind/source labels (`dict.kind.*`,
+  `dict.source.*`), localized list separators (`common.listSep` / `common.semiSep` / `common.colonSep`), per-field
+  empty notices (`notice.wordEmpty`, `notice.moduleEmpty`) and fallback errors (`notice.serverError`,
+  `ai.emptyResponse`) are localized; `gui/plugin.toml` description is English; command palette keywords include
+  Russian, English and Chinese terms. The English interface was checked twice by independent subagents and the
+  Chinese interface four times by independent subagents (development administrator/lead supervising all subagents),
+  with the accepted corrections applied (`docs/LOCALIZATION.md`).
+- **Trilingual project docs.** `README.md` (English), `README.ru.md` (Russian) and `README.zh.md` (Chinese) are full versions of the project documentation; `docs/LOCALIZATION.md` describes the language coverage.
+- **Tests:** new core test for `phrase_spacing` and new GUI tests for the draft inline panel, icon-only undo/redo/AI quick-fix buttons (order, labels, disabled states, one-press AI apply, undo/redo) and EN/ZH locales with equal key sets; `npm test` **57/57 PASS** (34 engine + 23 GUI).
+
 ## 0.6.2 - 2026-12-23
 
 - **Fixed «Свой вариант» / plugin text fields not taking focus or keyboard input in OpenCode Desktop 2.6.7.** `view.Memo` versions for the composer slot and side panel did not include `editor.Version()`, so after the first render Desktop kept a cached `focused: false` snapshot of `ui.field` (the same root cause as anomalyco/opencode#74815). `slotVersion` now includes `customEditor.Version()`; `panelVersion` includes `wordEditor.Version()`, `aiEditor.Version()` and `dictSpecEditor.Version()`. Fields accept clicks, caret and typing again; focus/text/undo stay in the host editors.

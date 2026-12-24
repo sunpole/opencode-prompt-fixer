@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.6.2"
+export const VERSION = "0.7.0"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 
@@ -968,6 +968,106 @@ function addPunctuationIssues(text, mask, alphaWords, push) {
  * @param {string} text
  * @param {{ spell?: any, freq?: Map<string, number>|null, commonEn?: Set<string>|null, extraWords?: string[]|null, maxIssues?: number }} [options]
  */
+// ---------------------------------------------------------------- перепутанные пробелы в фразе
+
+function isKnownWord(spell, extra, lower) {
+  if (!lower) return false
+  if (extra && extra.has(lower)) return true
+  return isCorrect(spell, lower)
+}
+
+/**
+ * Подбирает разбиение слитной строки (пробелы убраны) на словарные слова и дефисные формы.
+ * Нужен для фраз, где пробелы перепутаны: «ка к-то» -> «как-то», «та кможн обыло» -> «так можно было».
+ * Возвращает { words, ways } или null; words идут в порядке текста, ways — число равнолучших разбиений (1 или 2).
+ */
+function segmentSpacedPhrase(compact, spell, extra, freq) {
+  const n = compact.length
+  if (n < 4 || n > 40) return null
+  const best = new Array(n + 1).fill(Infinity)
+  const ways = new Array(n + 1).fill(0)
+  const prev = new Array(n + 1).fill(-1)
+  const picked = new Array(n + 1).fill("")
+  best[0] = 0
+  ways[0] = 1
+  const cache = new Map()
+  for (let i = 0; i < n; i++) {
+    if (!Number.isFinite(best[i])) continue
+    const maxLen = Math.min(24, n - i)
+    for (let len = 1; len <= maxLen; len++) {
+      const sub = compact.slice(i, i + len)
+      if (sub[0] === "-" || sub[sub.length - 1] === "-" || sub.includes("--")) continue
+      if (!CYR_WORD.test(sub.replace(/-/g, ""))) continue
+      let valid = false
+      let f = 0
+      if (sub.includes("-")) {
+        const parts = sub.split("-")
+        if (parts.length < 2 || parts.some((p) => p.length < 2)) continue
+        const fullF = freq ? Number(freq.get(sub)) || 0 : 0
+        const allParts = parts.every((p) => isKnownWord(spell, extra, p))
+        if (!allParts) continue
+        if (freq) {
+          if (fullF < 800 && !(extra && extra.has(sub))) continue
+        } else if (!parts.every((p) => p.length >= 3)) continue
+        valid = true
+        f = fullF
+      } else {
+        if (len < 2) continue
+        const key = sub
+        let known = cache.get(key)
+        if (known === undefined) {
+          known = isKnownWord(spell, extra, sub)
+          cache.set(key, known)
+        }
+        if (!known) continue
+        const wordF = freq ? Number(freq.get(sub)) || 0 : 0
+        if (freq) {
+          if (wordF < 800 && !(extra && extra.has(sub))) continue
+        } else if (len < 3) continue
+        valid = true
+        f = wordF
+      }
+      if (!valid) continue
+      const lenPenalty = len === 2 ? 0.6 : len === 3 ? 0.15 : 0
+      const freqBonus = f > 0 ? Math.min(4.2, Math.log10(1 + f) * 0.85) : 0.45
+      const cand = best[i] + 1.0 + lenPenalty - freqBonus
+      const at = i + len
+      if (cand < best[at] - 1e-9) {
+        best[at] = cand
+        ways[at] = ways[i]
+        prev[at] = i
+        picked[at] = sub
+      } else if (Math.abs(cand - best[at]) <= 1e-9) {
+        ways[at] = Math.min(2, ways[at] + ways[i])
+      }
+    }
+  }
+  if (!Number.isFinite(best[n])) return null
+  const out = []
+  let pos = n
+  while (pos > 0) {
+    const w = picked[pos]
+    if (!w || prev[pos] < 0) return null
+    out.unshift(w)
+    pos = prev[pos]
+  }
+  return { words: out, ways: ways[n] }
+}
+
+// Слова, которые сами по себе выглядят нормально (или допустимы как часть фразы).
+function phraseTokenGood(spell, extra, token, freq) {
+  const lower = token.lower
+  if (token.text.includes("-")) {
+    const parts = lower.split("-")
+    if (parts.some((p) => !p || !CYR_WORD.test(p))) return true
+    if (!parts.every((p) => isKnownWord(spell, extra, p))) return false
+    const fullF = freq ? Number(freq.get(lower)) || 0 : 0
+    return fullF > 0 || parts.every((p) => p.length >= 2)
+  }
+  if (!CYR_WORD.test(lower)) return true
+  return isKnownWord(spell, extra, lower)
+}
+
 export function analyze(text, options = {}) {
   const source = typeof text === "string" ? text : ""
   const clipped = source.length > MAX_TEXT ? source.slice(0, MAX_TEXT) : source
@@ -1300,6 +1400,108 @@ export function analyze(text, options = {}) {
     }
   }
 
+  // 3а. Фразы с перепутанными пробелами: «ка к-то та кможн обыло» -> «как-то так можно было».
+  {
+    const phraseRanges = []
+    const canPhraseToken = (t) =>
+      !!t && !customTokens.has(t.start) && !custom.has(t.lower) && !mask[t.start] && CYR.test(t.text) && !/[\d_]/.test(t.text)
+    const tokenGood = (t) => phraseTokenGood(spell, extra, t, freq)
+    const overlapsJoin = (start, end) => joinRanges.some((r) => start < r.end && end > r.start)
+    const tryRun = (run) => {
+      if (run.length < 2 || run.length > 8) return null
+      const start = run[0].start
+      const end = run[run.length - 1].end
+      if (end - start > 40) return null
+      if (overlapsJoin(start, end)) return null
+      if (run.some((t) => !canPhraseToken(t))) return null
+      if (!run.some((t) => !tokenGood(t))) return null
+      const compact = run.map((t) => t.lower).join("")
+      if (compact.length < 4 || compact.length > 40) return null
+      const seg = segmentSpacedPhrase(compact, spell, extra, freq)
+      if (!seg || !seg.words.length) return null
+      const original = clipped.slice(start, end)
+      const lowerCandidate = seg.words.join(" ")
+      if (lowerCandidate === original.toLowerCase()) return null
+      const value = applyCase(original, lowerCandidate)
+      if (value === original) return null
+      // Фраза должна менять хотя бы один исходный пробел между словами, а не только делить одно слово.
+      const oldBounds = new Set()
+      let acc = 0
+      for (let k = 0; k < run.length - 1; k++) {
+        acc += run[k].lower.length
+        oldBounds.add(acc)
+      }
+      const newBounds = new Set()
+      acc = 0
+      for (let k = 0; k < seg.words.length - 1; k++) {
+        acc += seg.words[k].length
+        newBounds.add(acc)
+      }
+      if ([...oldBounds].every((b) => newBounds.has(b))) return null
+      return {
+        kind: "space",
+        rule: "phrase_spacing",
+        start,
+        end,
+        original,
+        replacement: value,
+        candidates: [{ value }],
+        ambiguous: seg.ways > 1,
+      }
+    }
+    // Группы соседних кириллических слов через пробелы/табы без переносов и знаков.
+    let gi = 0
+    while (gi < tokens.length) {
+      const group = [tokens[gi]]
+      let gj = gi + 1
+      while (gj < tokens.length) {
+        const prev = group[group.length - 1]
+        const next = tokens[gj]
+        const gap = clipped.slice(prev.end, next.start)
+        if (!/^[ \t]+$/.test(gap)) break
+        if (!canPhraseToken(prev) || !canPhraseToken(next)) break
+        group.push(next)
+        gj++
+      }
+      if (group.length >= 2) {
+        const suspects = []
+        for (let k = 0; k < group.length; k++) if (!tokenGood(group[k])) suspects.push(k)
+        let sk = 0
+        while (sk < suspects.length) {
+          const s = suspects[sk]
+          let e = s
+          while (sk + 1 < suspects.length && suspects[sk + 1] - s < 5 && suspects[sk + 1] - e <= 3) {
+            e = suspects[sk + 1]
+            sk++
+          }
+          let wLo = Math.max(0, s - 1)
+          let wHi = Math.min(group.length, e + 2)
+          if (wHi - wLo > 8) {
+            if (e - wLo < wHi - s) wHi = Math.min(group.length, wLo + 8)
+            else wLo = Math.max(0, wHi - 8)
+          }
+          const win = group.slice(wLo, wHi)
+          if (win.length >= 2 && win[win.length - 1].end - win[0].start <= 40) {
+            const issue = tryRun(win)
+            if (issue) {
+              phraseRanges.push({ start: issue.start, end: issue.end })
+              push(issue)
+            }
+          }
+          sk++
+        }
+      }
+      gi = gj
+    }
+    if (phraseRanges.length) {
+      for (let i = issues.length - 1; i >= 0; i--) {
+        const it = issues[i]
+        if (it.rule === "phrase_spacing") continue
+        if (phraseRanges.some((r) => it.start >= r.start && it.end <= r.end)) issues.splice(i, 1)
+      }
+    }
+  }
+
   // 3б. Внешние проверки (плагины проверки словарей/правил): check(text) -> issue[].
   if (Array.isArray(options.checkers)) {
     for (const checker of options.checkers) {
@@ -1469,5 +1671,6 @@ export const RULES = Object.freeze({
   comma_before_conjunction: "comma_before_conjunction",
   intro_word: "intro_word",
   repeated_word: "repeated_word",
+  phrase_spacing: "phrase_spacing",
   external_check: "external_check",
 })

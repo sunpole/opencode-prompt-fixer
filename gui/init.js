@@ -89,6 +89,8 @@ module.exports = plugin.defineWindow((ctx) => {
     syncingCustom: false,
     // Панель.
     panelTab: "check",
+    inlinePanel: false,
+    draftRoute: false,
     serverInfo: null,
   };
 
@@ -302,10 +304,20 @@ module.exports = plugin.defineWindow((ctx) => {
       .catch(() => {});
   }
 
-  function openPanel(sessionId, tab) {
+  /** Новый чат (черновик) ещё не имеет sessionId — боковая панель там недоступна, показываем её прямо в полосе. */
+  function isDraftProps(props) {
+    return !!(props && props.draft && !props.sessionId);
+  }
+
+  function openPanel(sessionId, tab, draftMode) {
     if (typeof tab === "string" && ["check", "history", "custom", "ai", "settings"].includes(tab)) state.panelTab = tab;
     refreshServerInfo();
     refreshHookHistory(false);
+    if (draftMode) {
+      state.inlinePanel = true;
+      triggerChange();
+      return;
+    }
     try {
       if (Layout && typeof Layout.OpenPanel === "function") {
         Layout.OpenPanel(PANEL_ID, sessionId ? { sessionId } : undefined);
@@ -316,7 +328,12 @@ module.exports = plugin.defineWindow((ctx) => {
     triggerChange();
   }
 
-  function closePanel(sessionId) {
+  function closePanel(sessionId, draftMode) {
+    if (draftMode) {
+      state.inlinePanel = false;
+      triggerChange();
+      return;
+    }
     try {
       if (Layout && typeof Layout.ClosePanel === "function") {
         Layout.ClosePanel(PANEL_ID, sessionId ? { sessionId } : undefined);
@@ -329,7 +346,16 @@ module.exports = plugin.defineWindow((ctx) => {
     triggerChange();
   }
 
-  function togglePanel(sessionId) {
+  function togglePanel(sessionId, draftMode) {
+    if (draftMode) {
+      state.inlinePanel = !state.inlinePanel;
+      if (state.inlinePanel) {
+        refreshServerInfo();
+        refreshHookHistory(false);
+      }
+      triggerChange();
+      return;
+    }
     try {
       if (Layout && typeof Layout.TogglePanel === "function") {
         Layout.TogglePanel(PANEL_ID, sessionId ? { sessionId } : undefined);
@@ -907,7 +933,7 @@ module.exports = plugin.defineWindow((ctx) => {
   function addWordFromPanel() {
     const w = readEditor(wordEditor).trim().toLowerCase().slice(0, 64);
     if (!w) {
-      setNotice("notice.customEmpty", "warning");
+      setNotice("notice.wordEmpty", "warning");
       triggerChange();
       return;
     }
@@ -1007,7 +1033,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const res = await rpc("settings", input);
       if (disposed) return;
       if (!res || res.ok === false) {
-        setNotice("notice.settingFailed", "warning", { message: String((res && res.error) || "server error") });
+        setNotice("notice.settingFailed", "warning", { message: String((res && res.error) || I18n.T("notice.serverError")) });
       } else {
         state.serverInfo = Object.assign({}, state.serverInfo || {}, {
           autoFixOnSend: typeof res.autoFixOnSend === "boolean" ? res.autoFixOnSend : !!value,
@@ -1043,7 +1069,7 @@ module.exports = plugin.defineWindow((ctx) => {
         state.serverInfo = Object.assign({}, state.serverInfo || {}, { dictionaryLoaded: true, dictionary: res.dictionary });
       }
       if (!res || res.ok === false) {
-        setNotice("notice.dictFailed", "warning", { message: String((res && res.error) || "server error") });
+        setNotice("notice.dictFailed", "warning", { message: String((res && res.error) || I18n.T("notice.serverError")) });
         return res || null;
       }
       const params = typeof okParams === "function" ? okParams(res) : okParams || null;
@@ -1109,7 +1135,7 @@ module.exports = plugin.defineWindow((ctx) => {
   async function addDictSpecFromPanel() {
     const spec = readEditor(dictSpecEditor).trim().slice(0, 160);
     if (!spec) {
-      setNotice("notice.customEmpty", "warning");
+      setNotice("notice.moduleEmpty", "warning");
       triggerChange();
       return;
     }
@@ -1167,7 +1193,7 @@ module.exports = plugin.defineWindow((ctx) => {
       const res = await rpc("ai", input);
       if (disposed) return;
       if (!res || res.ok === false || typeof res.text !== "string" || !res.text.trim()) {
-        const msg = String((res && res.error) || "empty answer");
+        const msg = String((res && res.error) || I18n.T("ai.emptyResponse"));
         state.aiError = msg;
         setNotice("ai.failed", "warning", { message: msg });
         return;
@@ -1189,19 +1215,65 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
-  function applyAiResult() {
-    const result = String(state.aiResult || "").trim();
-    if (!result) return;
+  /** Подставляет ответ ИИ в поле ввода одним действием (с отменой через историю). */
+  function applyAiText(result, noticeKey) {
+    const value = String(result == null ? "" : result).trim();
+    if (!value) return;
     const before = readComposerText();
-    if (before === result) {
+    if (before === value) {
       setNotice("notice.nothing", "muted");
       triggerChange();
       return;
     }
-    pushHistory(before, result, { applied: 1, changes: [] });
+    pushHistory(before, value, { applied: 1, changes: [] });
     state.aiResult = "";
     state.aiError = "";
-    restoreText(result, "ai.applyNotice", null, false);
+    restoreText(value, noticeKey || "ai.applyNotice", null, false);
+  }
+
+  function applyAiResult() {
+    applyAiText(state.aiResult, "ai.applyNotice");
+  }
+
+  /** Кнопка без текста в полосе: сразу исправить ошибки и орфографию через ИИ и подставить ответ в поле. */
+  async function fixWithAi() {
+    if (state.aiBusy || state.busy) return;
+    const text = readComposerText();
+    if (!text.trim()) {
+      setNotice("ai.noText", "warning");
+      triggerChange();
+      return;
+    }
+    const request = I18n.T("ai.presetFix");
+    state.aiBusy = true;
+    state.aiError = "";
+    setNotice("ai.busy", "muted");
+    triggerChange();
+    try {
+      const input = { text: text.slice(0, MAX_TEXT), request };
+      const model = readModel();
+      if (model) input.model = model;
+      const res = await rpc("ai", input);
+      if (disposed) return;
+      if (!res || res.ok === false || typeof res.text !== "string" || !res.text.trim()) {
+        const msg = String((res && res.error) || I18n.T("ai.emptyResponse"));
+        state.aiError = msg;
+        setNotice("ai.failed", "warning", { message: msg });
+        return;
+      }
+      applyAiText(res.text, "ai.fixApplied");
+    } catch (e) {
+      if (!disposed) {
+        const msg = String((e && e.message) || e);
+        state.aiError = msg;
+        setNotice("ai.failed", "warning", { message: msg });
+      }
+    } finally {
+      if (!disposed) {
+        state.aiBusy = false;
+        triggerChange();
+      }
+    }
   }
 
   // ---------- rendering ----------
@@ -1215,6 +1287,27 @@ module.exports = plugin.defineWindow((ctx) => {
   function preview(value) {
     const s = String(value == null ? "" : value).replace(/\s+/g, " ").trim();
     return s || "·";
+  }
+
+  /** Локализованная подпись значения сервера (тип/источник словаря) с откатом к исходной строке. */
+  function locOr(key, fallback) {
+    try {
+      const s = I18n.T(key);
+      if (s && s !== key) return s;
+    } catch {
+      /* ignore */
+    }
+    return String(fallback == null ? "" : fallback);
+  }
+
+  function dictKindLabel(kind) {
+    const raw = String(kind == null ? "" : kind);
+    return locOr("dict.kind." + raw, raw || "?");
+  }
+
+  function dictSourceLabel(source) {
+    const raw = String(source == null ? "" : source);
+    return locOr("dict.source." + raw, raw || "?");
   }
 
   function explainIssue(it) {
@@ -1252,6 +1345,8 @@ module.exports = plugin.defineWindow((ctx) => {
         return I18n.T("rule.tsya");
       case "fused_phrase":
         return I18n.T("rule.fusedPhrase");
+      case "phrase_spacing":
+        return I18n.T("rule.phraseSpacing");
       default:
         return I18n.T("rule.spelling");
     }
@@ -1315,7 +1410,7 @@ module.exports = plugin.defineWindow((ctx) => {
       kids.push(
         ui.button({
           key: "pf:fix-all",
-          text: state.aiBusy ? I18n.T("notice.ai") : I18n.T("action.fixAll"),
+          text: state.aiBusy ? I18n.T("action.working") : I18n.T("action.fixAll"),
           variant: "primary",
           size: "small",
           disabled: busy,
@@ -1333,6 +1428,44 @@ module.exports = plugin.defineWindow((ctx) => {
         }),
       );
     }
+    const draftMode = isDraftProps(props);
+    // Кнопки без текста: вернуть (стрелка назад), повторить (стрелка вперёд) и исправить всё ИИ.
+    kids.push(
+      ui.iconButton({
+        key: "pf:bar-undo",
+        icon: "arrow-left",
+        label: I18n.T("action.undo"),
+        help: I18n.T("action.undo"),
+        variant: "ghost",
+        size: "small",
+        disabled: !canUndo() || state.busy,
+        onPress: view.Handler(() => undoLast()),
+      }),
+    );
+    kids.push(
+      ui.iconButton({
+        key: "pf:bar-redo",
+        icon: "arrow-right",
+        label: I18n.T("action.redo"),
+        help: I18n.T("action.redo"),
+        variant: "ghost",
+        size: "small",
+        disabled: !canRedo() || state.busy,
+        onPress: view.Handler(() => redoLast()),
+      }),
+    );
+    kids.push(
+      ui.iconButton({
+        key: "pf:bar-ai-fix",
+        icon: "brain",
+        label: I18n.T("action.aiFix"),
+        help: I18n.T("action.aiFixHelp"),
+        variant: "ghost",
+        size: "small",
+        disabled: state.aiBusy || state.busy || !readComposerText().trim(),
+        onPress: view.Handler(() => fixWithAi()),
+      }),
+    );
     // Постоянный вход в подробную панель — даже когда ошибок нет или поле пустое.
     kids.push(
       ui.button({
@@ -1341,7 +1474,7 @@ module.exports = plugin.defineWindow((ctx) => {
         variant: "ghost",
         size: "small",
         help: I18n.T("ai.heading"),
-        onPress: view.Handler(() => openPanel(props && props.sessionId, "ai")),
+        onPress: view.Handler(() => openPanel(props && props.sessionId, "ai", draftMode)),
       }),
     );
     kids.push(
@@ -1351,7 +1484,7 @@ module.exports = plugin.defineWindow((ctx) => {
         variant: "ghost",
         size: "small",
         help: I18n.T("action.panelHelp"),
-        onPress: view.Handler(() => openPanel(props && props.sessionId)),
+        onPress: view.Handler(() => openPanel(props && props.sessionId, undefined, draftMode)),
       }),
     );
     return ui.row({ key: "pf:header", w: "full", gap: 6, align: "center", wrap: true }, kids);
@@ -1607,6 +1740,7 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function buildTree(view, props) {
+    state.draftRoute = isDraftProps(props);
     const s = readSettings();
     if (!s.enabled || !s.showBar) return null;
     const text = readComposerText();
@@ -1657,6 +1791,17 @@ module.exports = plugin.defineWindow((ctx) => {
         );
       }
       children.push(ui.row({ key: "pf:history-bar", w: "full", gap: 6, align: "center", wrap: true }, row));
+    }
+
+    // Новый чат (черновик): боковая панель хоста ещё недоступна — показываем её прямо под полосой.
+    if (state.inlinePanel && state.draftRoute) {
+      children.push(ui.divider({ key: "pf:inline-divider" }));
+      children.push(
+        ui.col(
+          { key: "pf:inline-panel", w: "full", maxH: 520, scrollY: true },
+          [buildPanel(view, props)],
+        ),
+      );
     }
 
     const rootProps = { key: "pf:root", w: "full", gap: 5, px: 8, py: 6, radius: 8 };
@@ -1723,7 +1868,7 @@ module.exports = plugin.defineWindow((ctx) => {
       .filter((c) => c && c.original !== undefined)
       .slice(0, typeof max === "number" ? max : 4)
       .map((c) => preview(c.original) + " → " + preview(c.replacement !== undefined ? c.replacement : c.value))
-      .join("; ");
+      .join(I18n.T("common.semiSep"));
   }
 
   function panelVersion(props) {
@@ -1785,19 +1930,32 @@ module.exports = plugin.defineWindow((ctx) => {
       kids.push(ui.text(I18n.T("panel.serverInfo", { dict: dictText }), { key: "pfp:info", size: 11, color: "text-weak", wrap: true }));
       const mods = dict && Array.isArray(dict.modules) ? dict.modules.filter((m) => m && m.loaded) : [];
       if (mods.length) {
-        const list = mods.map((m) => String(m.id) + " (" + String(m.kind || "?") + (m.words ? ", " + String(m.words) : "") + ")").join("; ");
+        const sep = I18n.T("common.semiSep");
+        const list = mods
+          .map((m) =>
+            I18n.T("panel.moduleSummary", {
+              id: String(m.id),
+              kind: dictKindLabel(m.kind),
+              words: m.words ? I18n.T("panel.moduleWords", { words: m.words }) : "",
+            }),
+          )
+          .join(sep);
         kids.push(ui.text(I18n.T("panel.modules", { list }), { key: "pfp:modules", size: 11, color: "text-weak", wrap: true }));
       }
       const errs = dict && Array.isArray(dict.moduleErrors) ? dict.moduleErrors : [];
       if (errs.length) {
-        const list = errs.map((e) => String(e.id) + ": " + String(e.error)).join("; ");
+        const list = errs.map((e) => String(e.id) + I18n.T("common.colonSep") + String(e.error)).join(I18n.T("common.semiSep"));
         kids.push(ui.text(I18n.T("panel.moduleErrors", { list }), { key: "pfp:module-errors", size: 11, color: "status-warning", wrap: true }));
       }
     }
     const counts = state.counts && typeof state.counts === "object" ? Object.entries(state.counts) : [];
     if (counts.length) {
       const row = counts.map(([kind, count]) =>
-        ui.badge({ key: "pfp:count:" + kind, text: I18n.T("kind." + kind) + ": " + String(count), variant: kindVariant(kind) }),
+        ui.badge({
+          key: "pfp:count:" + kind,
+          text: I18n.T("panel.kindCount", { kind: I18n.T("kind." + kind), count }),
+          variant: kindVariant(kind),
+        }),
       );
       if (total > n) row.push(ui.text(I18n.T("panel.hiddenByLimit", { hidden: total - n }), { key: "pfp:hidden", size: 11, color: "text-faint", wrap: true }));
       kids.push(ui.row({ key: "pfp:counts", w: "full", gap: 4, align: "center", wrap: true }, row));
@@ -1880,7 +2038,7 @@ module.exports = plugin.defineWindow((ctx) => {
         ];
         if (cands.length > 1) {
           rowKids.push(
-            ui.text(I18n.T("panel.candidates", { list: cands.slice(0, 6).map((c) => preview(c.value)).join(", ") }), {
+            ui.text(I18n.T("panel.candidates", { list: cands.slice(0, 6).map((c) => preview(c.value)).join(I18n.T("common.listSep")) }), {
               key: "pfp:issue-cands:" + i,
               size: 11,
               color: "text-faint",
@@ -2029,10 +2187,11 @@ module.exports = plugin.defineWindow((ctx) => {
       for (let i = 0; i < mods.length; i++) {
         const m = mods[i];
         const id = String(m.id || "");
-        const kind = String(m.kind || "?");
-        const source = String(m.source || "?");
-        const words = m.words ? " · " + String(m.words) : "";
-        const removable = m.removable !== false && source !== "bundled";
+        const kind = dictKindLabel(m.kind);
+        const source = dictSourceLabel(m.source);
+        const rawSource = String(m.source || "");
+        const words = m.words ? I18n.T("panel.moduleWords", { words: m.words }) : "";
+        const removable = m.removable !== false && rawSource !== "bundled";
         const rowKids = [
           ui.text(I18n.T("dict.source", { kind, source, words }), {
             key: "pfp:dict-mod-text:" + i,
@@ -2056,7 +2215,7 @@ module.exports = plugin.defineWindow((ctx) => {
               onPress: view.Handler(() => toggleDict(id, false)),
             }),
           );
-          if (source === "config") {
+          if (rawSource === "config") {
             rowKids.push(
               ui.button({
                 key: "pfp:dict-remove:" + i,
@@ -2077,7 +2236,7 @@ module.exports = plugin.defineWindow((ctx) => {
       kids.push(ui.col({ key: "pfp:dict-mods", w: "full", gap: 3, maxH: 220, scrollY: true }, rows));
     }
     if (errs.length) {
-      const list = errs.map((e) => String(e.id) + ": " + String(e.error)).join("; ");
+      const list = errs.map((e) => String(e.id) + I18n.T("common.colonSep") + String(e.error)).join(I18n.T("common.semiSep"));
       kids.push(ui.text(I18n.T("panel.moduleErrors", { list }), { key: "pfp:dict-errors", size: 11, color: "status-warning", wrap: true }));
     }
     kids.push(
@@ -2392,7 +2551,7 @@ module.exports = plugin.defineWindow((ctx) => {
         text: I18n.T("action.hidePanel"),
         variant: "ghost",
         size: "small",
-        onPress: view.Handler(() => closePanel(props && props.sessionId)),
+        onPress: view.Handler(() => closePanel(props && props.sessionId, isDraftProps(props))),
       }),
     );
     head.push(
@@ -2472,7 +2631,7 @@ module.exports = plugin.defineWindow((ctx) => {
     id: "toggle",
     title: I18n.T("cmd.toggle"),
     description: I18n.T("cmd.toggleDesc"),
-    keywords: "prompt fixer проверка текста опечатки орфография пунктуация раскладка",
+    keywords: "prompt fixer проверка текста опечатки орфография пунктуация раскладка proofreading text check typos spelling punctuation layout 文本检查 拼写 标点 错别字 键盘布局",
     run: () => toggleEnabled(),
   });
 
@@ -2480,16 +2639,16 @@ module.exports = plugin.defineWindow((ctx) => {
     id: "open-panel",
     title: I18n.T("cmd.openPanel"),
     description: I18n.T("cmd.openPanelDesc"),
-    keywords: "prompt fixer панель подробно история словарь настройки",
-    run: () => openPanel(),
+    keywords: "prompt fixer панель подробно история словарь настройки panel details history dictionary settings 面板 历史 词典 设置",
+    run: () => openPanel(undefined, undefined, state.draftRoute),
   });
 
   ctx.AddCommand({
     id: "toggle-panel",
     title: I18n.T("cmd.togglePanel"),
     description: I18n.T("cmd.togglePanelDesc"),
-    keywords: "prompt fixer панель скрыть показать закрыть",
-    run: () => togglePanel(),
+    keywords: "prompt fixer панель скрыть показать закрыть panel hide show close 面板 隐藏 显示 关闭",
+    run: () => togglePanel(undefined, state.draftRoute),
   });
 
   // ---------- subscriptions ----------
@@ -2556,6 +2715,8 @@ module.exports = plugin.defineWindow((ctx) => {
       state.settingsBusy = false;
       state.dictBusy = false;
       state.preferAmbiguous = false;
+      state.inlinePanel = false;
+      state.draftRoute = false;
       state.history = [];
       state.redo = [];
       state.notice = "";

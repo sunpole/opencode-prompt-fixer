@@ -3,9 +3,9 @@
 ## Ways to help
 
 - Report bugs and propose ideas via [GitHub Issues](https://github.com/sunpole/opencode-prompt-fixer/issues); never post prompts containing secrets, personal data or private project contents.
-- Improve Russian spelling/layout/punctuation rules and tests; keep protected regions (code, URLs, paths, mentions, e-mail) untouched.
-- Improve the OpenCode Desktop panel and locales (`gui/locales/en.json`, `gui/locales/ru.json`), preserving the `server-rpc`-only GUI contract.
-- Review documentation, examples and installation instructions.
+- Improve Russian spelling/layout/punctuation/spaced-phrase rules and tests; keep protected regions (code, URLs, paths, mentions, e-mail) untouched.
+- Improve the OpenCode Desktop panel and locales (`gui/locales/en.json`, `gui/locales/ru.json`, `gui/locales/zh.json`), preserving the `server-rpc`-only GUI contract.
+- Review documentation, examples and installation instructions in English (`README.md`), Russian (`README.ru.md`) or Chinese (`README.zh.md`).
 
 ## Development
 
@@ -15,7 +15,7 @@ Requirements: Node.js 20+, OpenCode Desktop 2.6.6+ for GUI checks, bundled OpenC
 git clone https://github.com/sunpole/opencode-prompt-fixer.git
 cd opencode-prompt-fixer
 npm install
-npm test          # version check + test/core.test.mjs + test/gui.test.mjs; currently 44/44 PASS
+npm test          # version check + test/core.test.mjs + test/gui.test.mjs; currently 57/57 PASS
 ```
 
 Try changes locally:
@@ -28,7 +28,7 @@ Try changes locally:
 - `src/core.mjs` — proofreading engine (spelling, keyboard layout, brands, `-тся/-ться`, particles, punctuation, protected regions).
 - `src/dictionary.mjs` — dictionary loading and project/npm dictionary modules.
 - `src/rpc-contract.mjs`, `src/rpc.ts`, `src/index.ts` — OpenCode V2 server plugin, RPC v2, hook `prompt`.
-- `gui/init.js`, `gui/plugin.toml`, `gui/locales/*.json` — OpenCode Desktop GUI plugin (contract `1.22`, `server-rpc` only).
+- `gui/init.js`, `gui/plugin.toml`, `gui/locales/*.json` — OpenCode Desktop GUI plugin (contract `1.22`, `server-rpc` only) with English/Russian/Simplified Chinese catalogs (equal key sets).
 - `data/` — Russian/English frequency lists; `test/` — Node tests (`core` and mock GUI host).
 
 ## Guidelines
@@ -53,7 +53,7 @@ Try changes locally:
 
 - [ ] `npm test` passes.
 - [ ] User-visible changes: `CHANGELOG.md` section added and version synced.
-- [ ] Locales match in `en.json` and `ru.json`.
+- [ ] Locales match in `en.json`, `ru.json` and `zh.json` (same key set, placeholders intact); subagent translation reviews are recorded in `docs/LOCALIZATION.md`.
 - [ ] No network/process/eval additions; privacy limits preserved.
 - [ ] No secrets, private prompts or unrelated formatting churn.
 - [ ] Manual check described (or explicitly not performed, with reason).

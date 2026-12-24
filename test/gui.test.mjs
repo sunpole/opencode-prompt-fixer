@@ -12,6 +12,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const guiPath = path.join(root, "gui", "init.js")
 const ru = JSON.parse(fs.readFileSync(path.join(root, "gui", "locales", "ru.json"), "utf8"))
 const en = JSON.parse(fs.readFileSync(path.join(root, "gui", "locales", "en.json"), "utf8"))
+const zh = JSON.parse(fs.readFileSync(path.join(root, "gui", "locales", "zh.json"), "utf8"))
 
 let dict
 test.before(async () => {
@@ -151,7 +152,7 @@ function createHarness() {
       if (name === "I18n") {
         return {
           T: (k, params) => {
-            const dictI18n = locale === "en" ? en : ru
+            const dictI18n = locale === "en" ? en : locale === "zh" ? zh : ru
             const tpl = dictI18n[k] != null ? dictI18n[k] : k
             return String(tpl).replace(/\{\{(\w+)\}\}/g, (_, p) => (params && params[p] !== undefined ? String(params[p]) : ""))
           },
@@ -1235,7 +1236,99 @@ test("GUI: ИИ-помощник — запрос с текстом промпт
   }
 })
 
-test("GUI: локаль EN и полнота ключей ru/en", async () => {
+test("GUI: новый чат (черновик) — полоса и панель работают до первого сообщения", async () => {
+  const h = createHarness()
+  try {
+    await h.settle(10)
+    h.typeText("превет ,как дела?")
+    await sleep(45)
+    let tree = h.render({ draft: true })
+    assert.ok(tree, "полоса показана в новом чате")
+    let text = h.textOf(tree)
+    assert.ok(text.includes("Найдено ошибок: 2"), text)
+    const openPanel = h.byKey(tree, "pf:open-panel")
+    assert.ok(openPanel && openPanel.type === "button")
+    openPanel.props.onPress()
+    tree = h.render({ draft: true })
+    assert.equal(h.layoutOpens.length, 0, "в черновике боковая панель хоста не вызывается")
+    assert.ok(h.byKey(tree, "pfp:root"), "подробная панель встроена прямо в полосу")
+    assert.ok(h.textOf(tree).includes("Проверка"), h.textOf(tree))
+    assert.ok(h.byKey(tree, "pfp:tabs"), "вкладки панели доступны в новом чате")
+    // переключение вкладки встроенной панели
+    h.byKey(tree, "pfp:tabs").props.onChange({ value: "settings" })
+    tree = h.render({ draft: true })
+    assert.ok(h.textOf(tree).includes("Проверять текст в поле ввода"), h.textOf(tree))
+    // кнопка ИИ открывает вкладку ИИ встроенной панели
+    h.byKey(tree, "pf:open-ai").props.onPress()
+    tree = h.render({ draft: true })
+    assert.ok(h.textOf(tree).includes("ИИ-помощник по промпту"), h.textOf(tree))
+    // закрыть встроенную панель
+    h.byKey(tree, "pfp:close-panel").props.onPress()
+    tree = h.render({ draft: true })
+    assert.equal(h.byKey(tree, "pfp:root"), undefined, "встроенная панель закрыта")
+    assert.ok(h.textOf(tree).includes("Найдено ошибок: 2"))
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: кнопки над чатом — стрелки отмены/повтора и ИИ-исправление без текста", async () => {
+  const h = createHarness()
+  try {
+    await h.settle(15)
+    h.typeText("превет")
+    let tree = await h.settle(45)
+    const header = h.byKey(tree, "pf:header")
+    const keys = (header.kids || []).map((k) => k.props && k.props.key)
+    const iUndo = keys.indexOf("pf:bar-undo")
+    const iRedo = keys.indexOf("pf:bar-redo")
+    const iAi = keys.indexOf("pf:bar-ai-fix")
+    assert.ok(iUndo >= 0 && iRedo > iUndo && iAi > iRedo, "порядок кнопок: " + keys.join(","))
+    assert.ok(keys.indexOf("pf:open-ai") > iAi, "кнопка ИИ-панели после ИИ-исправления")
+    const aiBtn = h.byKey(tree, "pf:bar-ai-fix")
+    assert.equal(aiBtn.type, "iconButton", "кнопка ИИ без текста — iconButton")
+    assert.equal(aiBtn.props.icon, "brain")
+    assert.equal(aiBtn.props.text, undefined, "у кнопки нет текста")
+    assert.ok(aiBtn.props.label && aiBtn.props.help, "есть доступное имя и подсказка")
+    assert.equal(h.byKey(tree, "pf:bar-undo").props.icon, "arrow-left")
+    assert.equal(h.byKey(tree, "pf:bar-redo").props.icon, "arrow-right")
+    assert.equal(h.byKey(tree, "pf:bar-undo").props.disabled, true)
+    assert.equal(h.byKey(tree, "pf:bar-redo").props.disabled, true)
+    assert.equal(aiBtn.props.disabled, false)
+
+    // ИИ исправляет одним нажатием и подставляет ответ в поле ввода
+    h.setAiReply(() => ({ ok: true, text: "Привет" }))
+    aiBtn.props.onPress()
+    await h.settle(45)
+    assert.equal(h.composerState.text, "Привет")
+    assert.ok(h.textOf(h.render()).includes("Промпт исправлен с помощью ИИ"))
+    const call = h.rpcLog.filter((c) => c.method === "ai").pop()
+    assert.ok(call, "RPC ai вызван")
+    assert.equal(call.input.text, "превет")
+    assert.equal(call.input.request, ru["ai.presetFix"])
+    assert.deepEqual(call.input.model, { providerID: "prov", id: "mod" })
+
+    // отмена и повтор работают стрелками
+    tree = h.render()
+    assert.equal(h.byKey(tree, "pf:bar-undo").props.disabled, false)
+    h.byKey(tree, "pf:bar-undo").props.onPress()
+    assert.equal(h.composerState.text, "превет")
+    tree = await h.settle(45)
+    assert.equal(h.byKey(tree, "pf:bar-redo").props.disabled, false)
+    h.byKey(tree, "pf:bar-redo").props.onPress()
+    assert.equal(h.composerState.text, "Привет")
+    await h.settle(45)
+
+    // пустое поле — ИИ-кнопка недоступна
+    h.typeText("")
+    tree = await h.settle(45)
+    assert.equal(h.byKey(tree, "pf:bar-ai-fix").props.disabled, true)
+  } finally {
+    h.restore()
+  }
+})
+
+test("GUI: локали EN и ZH и полнота ключей ru/en/zh", async () => {
   const h = createHarness()
   try {
     h.setLocale("en")
@@ -1251,7 +1344,37 @@ test("GUI: локаль EN и полнота ключей ru/en", async () => {
     h.restore()
   }
 
+  const hz = createHarness()
+  try {
+    hz.setLocale("zh")
+    await hz.settle(15)
+    let tree = hz.render()
+    assert.ok(hz.textOf(tree).includes("文本检查已开启"), hz.textOf(tree))
+    hz.typeText("превет")
+    tree = await hz.settle()
+    assert.ok(hz.textOf(tree).includes("发现错误：1"), hz.textOf(tree))
+    const panel = hz.renderPanel()
+    assert.ok(hz.textOf(panel).includes("检查结果：1 / 1"), hz.textOf(panel))
+    const settings = hz.panelTab("settings")
+    assert.ok(hz.textOf(settings).includes("检查输入框中的文本"), hz.textOf(settings))
+    const custom = hz.panelTab("custom")
+    assert.ok(hz.textOf(custom).includes("随插件附带"), hz.textOf(custom))
+    assert.ok(hz.textOf(custom).includes("Hunspell 词典"), hz.textOf(custom))
+  } finally {
+    hz.restore()
+  }
+
   assert.deepEqual(Object.keys(ru).sort(), Object.keys(en).sort(), "ключи ru/en совпадают")
+  assert.deepEqual(Object.keys(ru).sort(), Object.keys(zh).sort(), "ключи ru/zh совпадают")
+  const placeholders = (v) => [...String(v).matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).sort().join(",")
+  for (const k of Object.keys(ru)) {
+    assert.ok(String(ru[k]).trim() && String(en[k]).trim() && String(zh[k]).trim(), "пустой перевод: " + k)
+    assert.equal(placeholders(en[k]), placeholders(ru[k]), "плейсхолдеры EN: " + k)
+    assert.equal(placeholders(zh[k]), placeholders(ru[k]), "плейсхолдеры ZH: " + k)
+    if (!["rule.commaBut", "rule.tsya"].includes(k)) {
+      assert.equal(/[А-Яа-яЁё]/.test(String(zh[k])), false, "русский текст в ZH: " + k)
+    }
+  }
   const src = fs.readFileSync(guiPath, "utf8")
   const literal = new Set()
   for (const m of src.matchAll(/I18n\.T\(\s*"([^"]+)"/g)) literal.add(m[1])
@@ -1259,21 +1382,24 @@ test("GUI: локаль EN и полнота ключей ru/en", async () => {
     if (k.endsWith(".")) continue
     assert.ok(ru[k], "нет ключа ru: " + k)
     assert.ok(en[k], "нет ключа en: " + k)
+    assert.ok(zh[k], "нет ключа zh: " + k)
   }
   for (const dyn of [
     "kind.typo", "kind.layout", "kind.punct", "kind.space", "kind.split", "kind.join", "kind.repeat",
     "kind.brand", "kind.grammar", "kind.custom", "kind.external", "hint.modeAsk", "hint.modeAuto",
     "rule.spelling", "rule.brand", "rule.custom", "rule.tsya", "rule.commaBefore", "rule.commaBut",
-    "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin", "rule.repeatedWord", "rule.layout", "rule.external", "rule.fusedPhrase",
+    "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin",
+    "rule.repeatedWord", "rule.layout", "rule.external", "rule.fusedPhrase", "rule.phraseSpacing",
   ]) {
-    assert.ok(ru[dyn] && en[dyn], dyn)
+    assert.ok(ru[dyn] && en[dyn] && zh[dyn], dyn)
   }
   for (const k of [
     "issue.position", "notice.fixed", "notice.askAmbiguous", "notice.hookFixed", "panel.title", "panel.tabHistory", "custom.label",
     "panel.tabAi", "dict.sectionTitle", "dict.addFiles", "dict.addFolder", "dict.addModule", "panel.setAutoFix",
     "panel.setFixAmbiguous", "panel.setAllowErrors", "ai.heading", "ai.ask", "ai.apply", "ai.busy", "ai.quickFix",
+    "action.aiFix", "action.aiFixHelp", "ai.fixApplied", "rule.phraseSpacing",
   ]) {
-    assert.ok(ru[k] && en[k], k)
+    assert.ok(ru[k] && en[k] && zh[k], k)
   }
 })
 

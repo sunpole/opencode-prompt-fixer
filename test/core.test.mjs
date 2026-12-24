@@ -467,6 +467,37 @@ test("слитные сочетания и контекст числа: незн
   assert.equal(on.candidates[0].value, "пишет")
 })
 
+test("перепутанные пробелы во фразе: «ка к-то та кможн обыло» → «как-то так можно было»", () => {
+  const src = "ка к-то та кможн обыло"
+  const r = run(src)
+  assert.equal(r.issues.length, 1, JSON.stringify(r.issues))
+  const it = r.issues[0]
+  assert.equal(it.kind, "space")
+  assert.equal(it.rule, "phrase_spacing")
+  assert.equal(it.original, src)
+  assert.equal(it.replacement, "как-то так можно было")
+  assert.equal(it.ambiguous, false)
+  assert.deepEqual(it.candidates.map((c) => c.value), ["как-то так можно было"])
+  // уверенная правка применяется без includeAmbiguous и через автоисправление при отправке
+  assert.equal(applyIssues(src, r.issues).text, "как-то так можно было")
+  const opts = { spell: dict.spell, freq: dict.freq, commonEn: dict.commonEn }
+  const sent = fixPromptForSend(src, (t, extra) => analyze(t, { ...opts, ...extra }), { autoFix: true })
+  assert.equal(sent.text, "как-то так можно было")
+  assert.equal(sent.applied, 1)
+  assert.equal(sent.remaining, 0)
+  // соседние нормальные слова не переразбиваются
+  assert.equal(fixAll("напиши ка к-то та кможн обыло"), "напиши как-то так можно было")
+  assert.equal(fixAll("мой промпт та кможн обыло"), "мой промпт так можно было")
+  assert.equal(fixAll("пожалуйста проверь ка к-то"), "пожалуйста, проверь как-то")
+  assert.equal(run("ка к-то").issues[0].replacement, "как-то")
+  // корректные фразы и обычные правила не затронуты
+  assert.equal(run("как-то так можно было").issues.length, 0)
+  assert.equal(run("за тем домом").issues.length, 0)
+  assert.equal(run("что то").issues.length, 0)
+  assert.equal(fixAll("исправл ение ошибок"), "исправление ошибок")
+  assert.equal(fixAll("прогрмма для компьютера"), "программа для компьютера")
+})
+
 test("fixPromptForSend: автоисправление за проходы, спорные по флагу, остаток для блокировки", () => {
   const opts = { spell: dict.spell, freq: dict.freq, commonEn: dict.commonEn }
   const analyzeFn = (t, extra) => analyze(t, { ...opts, ...extra })

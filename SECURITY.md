@@ -22,8 +22,15 @@ Never include real prompts, private code, API keys, tokens, service passwords, o
 short made-up Russian phrases. The maintainer aims to acknowledge reports within 7 days and to publish a fix and
 advisory once the issue is confirmed.
 
-## Surface (0.6.0)
+## Surface (0.7.0)
 
+- **New chat draft panel (0.7.0):** `composer.before` renders on the draft route; pressing Panel/AI opens the same panel
+  inline in the strip instead of calling `Layout.OpenPanel` (which needs an active session). No new RPC methods or
+  network/process capabilities; the same dictionary/AI/history data and privacy limits apply.
+- **AI quick fix (0.7.0):** the icon-only brain button uses the existing RPC `ai` (prompt ≤ 20 000 chars, preset request
+  ≤ 4 000 chars, optional composer model) and applies the answer only on the user's press; the answer can be undone.
+- **Phrase spacing (`phrase_spacing`, 0.7.0):** runs in memory on prompt text like the rest of `src/core.mjs`; no files
+  or network.
 - **Server part** `u-prompt-fixer` (`src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`):
   RPC v3 methods `status`, `analyze`, `resolve`, `history`, `settings`, `dictionaries`, `ai` with validated input:
   - `analyze`: text ≤ 20 000 chars, maxIssues 1..200, ≤ 300 extra words of ≤ 64 chars, ≤ 100 `customFixes`
