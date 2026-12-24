@@ -2,10 +2,12 @@
 
 ## Current state (2026-12-24)
 
-- **0.8.0:** GitHub `main` + annotated tag/release `v0.8.0` (see commit below); npm `opencode-prompt-fixer@0.8.0`
-  publication is executed after the GitHub release (check `npm view opencode-prompt-fixer version`; if npm auth requires
-  the owner's 2FA, run `npm publish --access public` interactively in this folder). Tarball: 40 files, 5.3 MB packed /
-  18.4 MB unpacked. **Changes:** English spelling `dictionary-en@4.0.0` (~49,568 Hunspell entries) + `data/en-tech.txt`
+- **0.8.0 (GitHub released; npm pending owner auth):** `main` = `0ac2e27`, annotated tag/release `v0.8.0`
+  (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`). npm `opencode-prompt-fixer@0.8.0` is **NOT
+  published**: `npm publish --access public` from the agent shell passed `prepublishOnly` (`npm test` 59/59 PASS) and
+  packed 40 files / 5.3 MB packed / 18.4 MB unpacked (shasum `cb111d5059aef7e7a9194124b7237a42335b5202`), then failed
+  `E404 Not Found` because npm auth is missing/expired (`npm whoami` -> E401). `npm view opencode-prompt-fixer version`
+  remains 0.6.2. Owner publishes: `npm login --auth-type=web` then `npm publish --access public` in this folder. **Changes:** English spelling `dictionary-en@4.0.0` (~49,568 Hunspell entries) + `data/en-tech.txt`
   + `en_spelling`/English repeats/code protection; Chinese `data/zh-dict.txt` (349,040 jieba words, MIT) +
   `data/zh-typos.txt` (112 curated typos, MIT) + `zh_typo`/`zh_punctuation`/`zh_spacing`/`repeated_word`/`word_join`;
   localized rules RU/EN/ZH (230 keys each); subagents `.opencode/agents/{project-manager,code-developer,code-verifier,

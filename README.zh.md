@@ -12,10 +12,12 @@ jieba 词表（`data/zh-dict.txt`）、拼写错误、键盘布局、品牌音�
 `ru-extended`）；带一键纯图标 AI 修正按钮的 AI 提示词助手；输入框上方的撤销/重做箭头按钮；在全新聊天中第一条消息
 之前也能打开的面板；以及完整的英语、俄语和简体中文界面。**
 
-状态：**0.8.0 已进入 GitHub 仓库** — `main` + 标签/发布 `v0.8.0`。npm `latest` —
-`opencode-prompt-fixer@0.8.0`（0.8.0 release；npm latest = 0.8.0）。从 GitHub 安装：
-`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`；从 npm 安装：
-`opencode plugin add opencode-prompt-fixer@0.8.0`。
+状态：**0.8.0 已在 GitHub 发布** — `main` + 标签/发布 `v0.8.0`（提交 `0ac2e27`）。**npm 0.8.0 尚未发布：**
+代理环境中的 `npm publish` 返回 `E404`，需要所有者进行网页登录/2FA；npm `latest` 仍为
+`opencode-prompt-fixer@0.6.2`。所有者发布 0.8.0：先 `npm login --auth-type=web`，再在该文件夹运行
+`npm publish --access public`（之后 `npm view opencode-prompt-fixer version` = 0.8.0）。目前从 GitHub 安装：
+`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`；从 npm 安装当前版本：
+`opencode plugin add opencode-prompt-fixer@0.6.2`（或使用本地检出脚本）。
 
 **0.8.0 主要内容：** 英语拼写使用 `dictionary-en@4.0.0`（约 49,568 词）+ `data/en-tech.txt`（技术词汇）和
 `en_spelling` 规则（`teh → the`、`recieve → receive`，最多 8 个候选），以及英语重复单词；代码与标识符保护
@@ -70,8 +72,9 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
 
 1. **GitHub（0.8.0）：** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`（不带标签会安装
    `main` 最新版本）。标签和发布 `v0.8.0` 已发布。
-2. **npm（0.8.0）：** `opencode plugin add opencode-prompt-fixer@0.8.0`（0.8.0 release；npm latest = 0.8.0）。检查：
-   `opencode plugin list` → `u-prompt-fixer 0.8.0 opencode-prompt-fixer@0.8.0`，`opencode plugin check` → `current`。
+2. **npm（已发布 0.6.2；0.8.0 等待所有者登录）：** `opencode plugin add opencode-prompt-fixer@0.6.2`；所有者在
+   本文件夹运行 `npm login --auth-type=web` 和 `npm publish --access public` 后，再安装
+   `opencode plugin add opencode-prompt-fixer@0.8.0`。代理环境尝试返回 `E404`（未认证）。
 3. **本地检出：** `git clone`、`npm install`，然后 `./scripts/install.ps1`（Windows）或 `sh scripts/install.sh`
    （macOS/Linux）——会把 `src`、`gui`、`data`（包括可选内置词典 `data/ru-dict/`）、`package.json` 和运行时依赖
    （`nspell`、`dictionary-ru`、`dictionary-en`、`is-buffer`）复制到

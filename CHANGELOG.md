@@ -9,7 +9,7 @@ All notable changes to `opencode-prompt-fixer` are recorded here.
 - **Dictionaries in status/UI.** `status.dictionary` now reports `enDictWords`, `enTechWords`, `zhWords`, `zhTypos`, `enDictionary`, `zhDictionary`; the panel dictionary line shows RU/EN/ZH word counts and rule descriptions are localized in English, Russian and Simplified Chinese (`rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`).
 - **Subagent roles and strict acceptance.** Project agents in `.opencode/agents/`: `project-manager` (manager/administrator leading project, edits and subagents), `code-developer` (implementation only), `code-verifier` (read-only verification/tests), `acceptance-reviewer` (independent scoring, accepts only >= 8.5/10; 8.4 and below returns REWORK). All report concisely without fluff; documented in `docs/SUBAGENTS.md` and `AGENTS.md`.
 - **Tests:** `npm test` **59/59 PASS** (36 engine + 23 GUI), `version:check` OK 0.8.0. New tests cover English spelling/code protection/repeats, Chinese typo/punctuation/spacing/dictionary segmentation/repeats/code protection, dictionary metadata and localized ZH rule display.
-- **Release:** GitHub tag/release `v0.8.0` and npm publication `opencode-prompt-fixer@0.8.0` (see `PUBLISHING.md`).
+- **Release:** GitHub `main` `0ac2e27`, tag/release `v0.8.0`; npm publication `opencode-prompt-fixer@0.8.0` attempted from the agent shell but failed with `E404` (needs owner `npm login --auth-type=web` + `npm publish --access public`); npm `latest` remains 0.6.2 (see `PUBLISHING.md`).
 
 ## 0.7.0 - 2026-12-24
 

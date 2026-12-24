@@ -15,10 +15,12 @@ dictionary); an AI prompt assistant with a one-click icon-only AI fix button; un
 bar; a panel that works in a new chat before the first message; and a complete interface in English, Russian and
 Simplified Chinese.**
 
-Status: **0.8.0 in the GitHub repository** — `main` + tag/release `v0.8.0`. npm `latest` — `opencode-prompt-fixer@0.8.0`
-(0.8.0 release; npm latest = 0.8.0). Installation from GitHub:
-`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`; installation from npm:
-`opencode plugin add opencode-prompt-fixer@0.8.0`.
+Status: **0.8.0 released on GitHub** — `main` + tag/release `v0.8.0` (commit `0ac2e27`). **npm 0.8.0 is NOT
+published yet:** `npm publish` from the agent shell failed with `E404` because npm auth requires the owner's web login /
+2FA; `latest` remains `opencode-prompt-fixer@0.6.2`. Owner publishes 0.8.0: `npm login --auth-type=web` then
+`npm publish --access public` in this folder (after that `npm view opencode-prompt-fixer version` = 0.8.0). Install from
+GitHub now: `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`; from npm currently:
+`opencode plugin add opencode-prompt-fixer@0.6.2` (or local checkout scripts).
 
 **Main in 0.8.0:** English spelling checks with `dictionary-en@4.0.0` (~49,568 words) + `data/en-tech.txt` (tech
 vocabulary) and `en_spelling` (`teh → the`, `recieve → receive`, up to 8 candidates); repeated English words; code and
@@ -79,8 +81,10 @@ fix, or Auto mode asks for it.
 
 1. **GitHub (0.8.0):** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0` (without the tag, the latest
    `main` is installed). GitHub tag/release `v0.8.0` is published; the release includes the 0.8.0 changes above.
-2. **npm (0.8.0):** `opencode plugin add opencode-prompt-fixer@0.8.0` (0.8.0 release; npm latest = 0.8.0). Check with
-   `opencode plugin list` (`u-prompt-fixer 0.8.0 opencode-prompt-fixer@0.8.0`) and `opencode plugin check` (`current`).
+2. **npm (0.6.2 published; 0.8.0 pending owner login):** `opencode plugin add opencode-prompt-fixer@0.6.2`; after the
+owner runs `npm login --auth-type=web` and `npm publish --access public` in this folder, install
+`opencode plugin add opencode-prompt-fixer@0.8.0`. The agent shell attempt returned `E404` (not authenticated). Check with
+`opencode plugin list` / `opencode plugin check`.
 3. **Local checkout:** `git clone`, `npm install`, then `./scripts/install.ps1` (Windows) or `sh scripts/install.sh`
    (macOS/Linux) — copies `src`, `gui`, `data` (including the optional bundled dictionary `data/ru-dict/`),
    `package.json` and runtime dependencies (`nspell`, `dictionary-ru`, `dictionary-en`, `is-buffer`) into

@@ -15,10 +15,12 @@
 нажатием; кнопки-стрелки «вернуть» и «повторить» в полосе над полем ввода; панель, которая работает в новом чате до
 первого сообщения; и полный интерфейс на английском, русском и китайском (упрощённый китайский).**
 
-Статус: **0.8.0 в репозитории GitHub** — `main` + тег/релиз `v0.8.0`. npm `latest` —
-`opencode-prompt-fixer@0.8.0` (0.8.0 release; npm latest = 0.8.0). Установка с GitHub:
-`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`; установка из npm:
-`opencode plugin add opencode-prompt-fixer@0.8.0`.
+Статус: **0.8.0 выпущен на GitHub** — `main` + тег/релиз `v0.8.0` (коммит `0ac2e27`). **npm 0.8.0 пока НЕ
+опубликован:** `npm publish` из агентской оболочки вернул `E404` — нужна веб-авторизация/2FA владельца; `latest` в npm
+остаётся `opencode-prompt-fixer@0.6.2`. Владелец публикует 0.8.0: `npm login --auth-type=web`, затем
+`npm publish --access public` в этой папке (после этого `npm view opencode-prompt-fixer version` = 0.8.0). Установка с
+GitHub сейчас: `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`; из npm сейчас:
+`opencode plugin add opencode-prompt-fixer@0.6.2` (или локальные скрипты установки).
 
 **Главное в 0.8.0:** английская орфография `dictionary-en@4.0.0` (~49 568 слов) + `data/en-tech.txt` (техлексика),
 правило `en_spelling` (`teh → the`, `recieve → receive`, до 8 вариантов) и повтор английских слов; защита кода и
@@ -77,8 +79,9 @@ community-плагин, не связанный с командой OpenCode и 
 
 1. **GitHub (0.8.0):** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0` (без тега поставится
    последняя версия из `main`). Тег и релиз `v0.8.0` опубликованы.
-2. **npm (0.8.0):** `opencode plugin add opencode-prompt-fixer@0.8.0` (0.8.0 release; npm latest = 0.8.0). Проверка:
-   `opencode plugin list` → `u-prompt-fixer 0.8.0 opencode-prompt-fixer@0.8.0`, `opencode plugin check` → `current`.
+2. **npm (0.6.2 опубликован; 0.8.0 ждёт входа владельца):** `opencode plugin add opencode-prompt-fixer@0.6.2`; после
+   `npm login --auth-type=web` и `npm publish --access public` владельцем в этой папке —
+   `opencode plugin add opencode-prompt-fixer@0.8.0`. Попытка из агентской оболочки вернула `E404` (нет авторизации).
 3. **Локально из репозитория:** `git clone`, `npm install`, затем `./scripts/install.ps1` (Windows) или
    `sh scripts/install.sh` (macOS/Linux) — копирует `src`, `gui`, `data` (включая опциональный словарь
    `data/ru-dict/`), `package.json` и рантайм-зависимости (`nspell`, `dictionary-ru`, `dictionary-en`, `is-buffer`) в
