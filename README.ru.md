@@ -1,35 +1,39 @@
 # Prompt Fixer
 
-[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-57%2F57-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
+[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-59%2F59-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
 
 [English](README.md) · **Русский** · [中文](README.zh.md)
 
-**Серверный плагин OpenCode V2 + GUI-плагин OpenCode Desktop, который проверяет русские промпты перед отправкой:
-строгий русский словарь (`dictionary-ru`) + курируемая современная ИТ/ИИ-лексика, опечатки, раскладка, транслит
-брендов, частицы через дефис, слитные сочетания (`незнаю → не знаю`, `врятли → вряд ли`), перепутанные пробелы в
-фразах (`ка к-то та кможн обыло → как-то так можно было`), -тся/-ться, пробелы и пунктуация; автоисправление при
-отправке и блокировка при оставшихся ошибках (по умолчанию выключены); словари и сторонние проверки в панели
-(включая опциональный расширенный Hunspell-словарь `ru-extended`); ИИ-помощник по промпту и кнопка без текста для
-исправления через ИИ одним нажатием; кнопки-стрелки «вернуть» и «повторить» в полосе над полем ввода; панель,
-которая работает в новом чате до первого сообщения; и полный интерфейс на английском, русском и китайском
-(упрощённый китайский).**
+**Серверный плагин OpenCode V2 + GUI-плагин OpenCode Desktop, который проверяет русские, английские и китайские
+промпты перед отправкой: строгий русский словарь (`dictionary-ru`) + курируемая современная ИТ/ИИ-лексика, английская
+орфография через `dictionary-en` + техлексика (`data/en-tech.txt`), курируемые китайские опечатки + словарь jieba
+(`data/zh-dict.txt`), опечатки, раскладка, транслит брендов, частицы через дефис, слитные сочетания
+(`незнаю → не знаю`, `врятли → вряд ли`), перепутанные пробелы в фразах
+(`ка к-то та кможн обыло → как-то так можно было`), -тся/-ться, пробелы и пунктуация; автоисправление при отправке и
+блокировка при оставшихся ошибках (по умолчанию выключены); словари и сторонние проверки в панели (включая опциональный
+расширенный Hunspell-словарь `ru-extended`); ИИ-помощник по промпту и кнопка без текста для исправления через ИИ одним
+нажатием; кнопки-стрелки «вернуть» и «повторить» в полосе над полем ввода; панель, которая работает в новом чате до
+первого сообщения; и полный интерфейс на английском, русском и китайском (упрощённый китайский).**
 
-Статус: **0.7.0 в репозитории GitHub** — `main` + тег/релиз `v0.7.0`. В npm `latest` пока
-`opencode-prompt-fixer@0.6.2` (0.7.0 публикует владелец с 2FA в браузере:
-`cd opencode-prompt-fixer && npm publish --access public`). Установка с GitHub:
-`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.7.0`; установка из npm для 0.6.2:
-`opencode plugin add opencode-prompt-fixer@0.6.2`.
+Статус: **0.8.0 в репозитории GitHub** — `main` + тег/релиз `v0.8.0`. npm `latest` —
+`opencode-prompt-fixer@0.8.0` (0.8.0 release; npm latest = 0.8.0). Установка с GitHub:
+`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`; установка из npm:
+`opencode plugin add opencode-prompt-fixer@0.8.0`.
 
-**Главное в 0.7.0:** панель открывается в новом чате до первого сообщения (встраивается прямо в полосу
-`composer.before` на черновике, потому что `Layout.OpenPanel` требует активную сессию); перепутанные пробелы во
-фразах исправляет новое правило `phrase_spacing`; в полосе над полем ввода появилась кнопка без текста для
-исправления ошибок и орфографии через ИИ (иконка «мозг») — по нажатию ответ сразу подставляется в поле; перед ней
-добавлены кнопки-стрелки «Вернуть» (`arrow-left`) и «Повторить» (`arrow-right`); интерфейс полностью переведён на
-английский, русский и упрощённый китайский, английский проверен двумя независимыми субагентами, китайский —
-четырьмя, все субагенты работали под руководством администратора/руководителя разработки. Тесты: **57/57 PASS**
-(34 движок + 23 GUI). Предыдущие публикации в npm: 0.6.2 (фокус и ввод в `ui.field` в Desktop 2.6.7); 0.6.1
-(частотный подбор дальних опечаток: `оспики`/`осибки`/`ошпики` → `ошибки`); 0.6.0 (строгая база `dictionary-ru@3`,
-слитные сочетания, опциональный `ru-extended`).
+**Главное в 0.8.0:** английская орфография `dictionary-en@4.0.0` (~49 568 слов) + `data/en-tech.txt` (техлексика),
+правило `en_spelling` (`teh → the`, `recieve → receive`, до 8 вариантов) и повтор английских слов; защита кода и
+идентификаторов (fenced/inline code, camelCase/PascalCase/snake_case, CLI-флаги, вызовы, dotted identifiers, URL,
+e-mail); китайская проверка: `data/zh-dict.txt` (349 040 слов из jieba, MIT) и `data/zh-typos.txt` (112 курируемых
+опечаток, MIT), правила `zh_typo` (`因该 → 应该`, `时侯 → 时候`), `zh_punctuation` (`你好,世界 → 你好，世界`,
+ambiguous), `zh_spacing` (лишние пробелы между иероглифами и вокруг полноширинной пунктуации, ambiguous),
+`repeated_word` (`这个这个 → 这个`), `word_join` (`我 们 → 我们`); новые поля `status.dictionary` (`enDictWords`,
+`enTechWords`, `zhWords`, `zhTypos`, `enDictionary`, `zhDictionary`), счётчики RU/EN/ZH в панели и локализованные
+правила `rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`; субагенты и приёмка в
+`.opencode/agents/` (`project-manager`, `code-developer`, `code-verifier`, `acceptance-reviewer`, см.
+`docs/SUBAGENTS.md`). Тесты: **59/59 PASS** (36 движок + 23 GUI). Предыдущие публикации в npm: 0.7.0 (панель в новом
+чате до первого сообщения, `phrase_spacing`, кнопка ИИ-исправления одним нажатием, интерфейс EN/ZH/RU); 0.6.2 (фокус
+и ввод в `ui.field` в Desktop 2.6.7); 0.6.1 (частотный подбор дальних опечаток: `оспики`/`осибки`/`ошпики` →
+`ошибки`); 0.6.0 (строгая база `dictionary-ru@3`, слитные сочетания, опциональный `ru-extended`).
 
 OpenCode и OpenCode Desktop развивает команда OpenCode ([opencode.ai](https://opencode.ai)); это неофициальный
 community-плагин, не связанный с командой OpenCode и не одобренный ею.
@@ -42,6 +46,13 @@ community-плагин, не связанный с командой OpenCode и 
   частицы через дефис (`чтото → что-то`), слитные сочетания (`незнаю → не знаю`, `врятли → вряд ли`),
   `-тся/-ться`, пробелы, пунктуацию и фразы с перепутанными пробелами (`ка к-то та кможн обыло → как-то так можно
   было`); `лась`/`сино` помечаются, `лиса`/`сено` — норма.
+- **Английская орфография (0.8.0):** `dictionary-en@4.0.0` (~49 568 слов, Hunspell) + техлексика `data/en-tech.txt`;
+  правило `en_spelling` ловит английские опечатки (`teh → the`, `recieve → receive`) с вариантами до 8 штук, плюс
+  повторы английских слов; код и идентификаторы защищены.
+- **Китайская проверка (0.8.0):** курируемые опечатки `data/zh-typos.txt` (112 записей, MIT) с правилом `zh_typo`
+  (`因该 → 应该`, `时侯 → 时候`), полноширинная пунктуация `zh_punctuation` (`你好,世界 → 你好，世界`, ambiguous),
+  лишние пробелы `zh_spacing` (ambiguous), повторы слов (`这个这个 → 这个`) и разорванные слова (`我 们 → 我们`) по
+  `data/zh-dict.txt` (349 040 слов из jieba, MIT).
 - **Автоисправление и запрет отправки с ошибками — по умолчанию выключены (с 0.5.0):** по умолчанию
   `autoFixOnSend: false`, `fixAmbiguous: false`, `allowSendWithErrors: true` — плагин только проверяет и показывает
   находки. Включение — в панели «Настройки» или в `opencode.jsonc`; при `allowSendWithErrors: false` и оставшихся
@@ -64,15 +75,13 @@ community-плагин, не связанный с командой OpenCode и 
 тестов и локальной разработки. Код плагина в сеть не ходит; сетевой вызов делает только OpenCode, когда ИИ-помощник,
 ИИ-исправление или режим «Авто» просят модель.
 
-1. **GitHub (0.7.0):** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.7.0` (без тега поставится
-   последняя версия из `main`). Тег и релиз `v0.7.0` опубликованы.
-2. **npm (0.6.2 опубликован, 0.7.0 ждёт публикации владельцем с 2FA):**
-   `opencode plugin add opencode-prompt-fixer@0.6.2`; после публикации 0.7.0 —
-   `opencode plugin add opencode-prompt-fixer@0.7.0`. Проверка: `opencode plugin list` →
-   `u-prompt-fixer 0.6.2 opencode-prompt-fixer@0.6.2`, `opencode plugin check` → `current`.
+1. **GitHub (0.8.0):** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0` (без тега поставится
+   последняя версия из `main`). Тег и релиз `v0.8.0` опубликованы.
+2. **npm (0.8.0):** `opencode plugin add opencode-prompt-fixer@0.8.0` (0.8.0 release; npm latest = 0.8.0). Проверка:
+   `opencode plugin list` → `u-prompt-fixer 0.8.0 opencode-prompt-fixer@0.8.0`, `opencode plugin check` → `current`.
 3. **Локально из репозитория:** `git clone`, `npm install`, затем `./scripts/install.ps1` (Windows) или
    `sh scripts/install.sh` (macOS/Linux) — копирует `src`, `gui`, `data` (включая опциональный словарь
-   `data/ru-dict/`), `package.json` и рантайм-зависимости (`nspell`, `dictionary-ru`, `is-buffer`) в
+   `data/ru-dict/`), `package.json` и рантайм-зависимости (`nspell`, `dictionary-ru`, `dictionary-en`, `is-buffer`) в
    `~/.config/opencode/plugins/opencode-prompt-fixer`; или добавьте путь к папке проекта в `plugins` глобального
    `~/.config/opencode/opencode.jsonc` после `npm install`. Не оставляйте вторую запись `opencode plugin add`.
 4. OpenCode перезагружает серверные плагины сам; GUI-панель в открытом окне Desktop может потребовать перезагрузки
@@ -85,7 +94,7 @@ community-плагин, не связанный с командой OpenCode и 
 {
   "plugins": [
     {
-      "package": "opencode-prompt-fixer@0.7.0",
+      "package": "opencode-prompt-fixer@0.8.0",
       "options": {
         "autoFixOnSend": false,
         "fixAmbiguous": false,
@@ -150,14 +159,33 @@ community-плагин, не связанный с командой OpenCode и 
 - **Свой вариант:** в карточке ошибки введите свой вариант и нажмите «Применить свой» / «Запомнить» — замена
   сохранится в `Store` Desktop (`customFixes`, до 100). Для проекта — `.opencode/prompt-fixer-words.txt`, строки
   `слово => замена`.
-- **Не трогает:** блоки кода, инлайн-код, URL, markdown-ссылки, пути, `@упоминания`, слэш-команды, e-mail, имена
-  файлов, идентификаторы с цифрами/подчёркиваниями, настоящие английские слова.
+- **Не трогает:** блоки кода, инлайн-код, идентификаторы camelCase/PascalCase/snake_case, CLI-флаги, вызовы,
+  dotted identifiers, URL, markdown-ссылки, пути, `@упоминания`, слэш-команды, e-mail, имена файлов, идентификаторы с
+  цифрами/подчёркиваниями.
+
+### Английская и китайская проверка (0.8.0)
+
+- **Английская орфография (`src/core.mjs`):** база `dictionary-en@4.0.0` (~49 568 слов, Hunspell, MIT AND BSD) +
+  курируемая техлексика `data/en-tech.txt` (`opencode`, `npm`, `const`, `async`, `webhook`, …). Правило
+  `en_spelling` ловит опечатки (`teh → the`, `recieve → receive`) с вариантами до 8 штук и сохранением регистра;
+  повтор английских слов (`the the → the`) помечается.
+- **Защита кода и идентификаторов (0.8.0):** fenced и inline code, идентификаторы camelCase/PascalCase/snake_case,
+  CLI-флаги (`--flag`), вызовы (`foo()`), dotted identifiers (`a.b.c`), URL и e-mail не трогаются английскими и
+  китайскими правилами.
+- **Китайский (`src/core.mjs`, `src/dictionary.mjs`):** `data/zh-dict.txt` (349 040 слов упрощённого китайского с
+  частотами из jieba, MIT; см. `data/zh-dict.LICENSE`) и курируемый `data/zh-typos.txt` (112 частых опечаток, MIT).
+  Правила: `zh_typo` (`因该 → 应该`, `时侯 → 时候`), `zh_punctuation` (`你好,世界 → 你好，世界`, ambiguous),
+  `zh_spacing` (лишние пробелы между иероглифами и вокруг полноширинной пунктуации, ambiguous), `repeated_word`
+  (`这个这个 → 这个`), `word_join` (`我 们 → 我们`).
+- **Панель словарей и локализация (0.8.0):** в `status.dictionary` добавлены `enDictWords`, `enTechWords`, `zhWords`,
+  `zhTypos`, `enDictionary`, `zhDictionary`; панель показывает счётчики RU/EN/ZH; новые локализованные правила
+  `rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing` в EN/RU/ZH.
 
 ### Словари и сторонние проверки (вкладка «Словарь»)
 
 Подключение прямо в панели: список словарей/проверок (встроенный, проектные папки, npm/`github:`/пути,
-JS-проверки), тип/источник/число слов, ошибки загрузки, кнопки **«Добавить файлы…»**, **«Добавить папку…»**, поле
-модуля + **«Подключить»**, **«Отключить / Включить / Убрать из списка»**:
+JS-проверки), тип/источник/число слов, счётчики словарей RU/EN/ZH, ошибки загрузки, кнопки **«Добавить файлы…»**,
+**«Добавить папку…»**, поле модуля + **«Подключить»**, **«Отключить / Включить / Убрать из списка»**:
 
 - `.aff` + `.dic` (Hunspell; KOI8-R, Windows-1251 и UTF-8 автоматически переводятся в UTF-8), `.txt` / `.json`
   (списки слов; UTF-8 или Windows-1251), `.mjs` / `.js` / `.cjs` (сторонний проверщик или spell-объект) — данные
@@ -212,8 +240,9 @@ JS-проверки), тип/источник/число слов, ошибки 
   «Исправить всё», «Разобрать / Скрыть».
 - **История:** правки в поле ввода (время, что изменено, было → стало, «Вернуть это состояние») и автоисправления
   при отправке (последние 20 в памяти сервера; что исправлено, было → стало, «Вернуть исходный текст»).
-- **Словарь:** управление словарями и сторонними проверками, свои замены (`from → to`, удаление), слова, которые не считать
-  ошибками (добавление/удаление), подсказка про `.opencode/prompt-fixer-words.txt`.
+- **Словарь:** управление словарями и сторонними проверками, счётчики словарей RU/EN/ZH (`enDictWords`, `enTechWords`,
+  `zhWords`, `zhTypos`), свои замены (`from → to`, удаление), слова, которые не считать ошибками
+  (добавление/удаление), подсказка про `.opencode/prompt-fixer-words.txt`.
 - **ИИ:** запрос к ИИ, быстрые пресеты, ответ, «Заменить промпт».
 - **Настройки:** включение проверки, показ полосы, режим спорных мест, подбор по контексту в «Авто», переключатели
   отправки (`autoFixOnSend`, `fixAmbiguous`, `allowSendWithErrors`), лимит находок, текущие опции сервера.
@@ -229,10 +258,11 @@ JS-проверки), тип/источник/число слов, ошибки 
 подбирается моделью из композера через `experimental.generate.text` (строгий JSON; при ошибке — локальный лучший
 кандидат).
 
-**Языки (0.7.0):** интерфейс следует языку OpenCode Desktop: `en` (`locales/en.json`, запасной), `ru`
+**Языки (0.7.0–0.8.0):** интерфейс следует языку OpenCode Desktop: `en` (`locales/en.json`, запасной), `ru`
 (`locales/ru.json`) и упрощённый китайский `zh` (`locales/zh.json`), наборы ключей совпадают. Английский интерфейс
 проверен независимо дважды, китайский — четыре раза отдельными субагентами под руководством администратора/руководителя
-разработки; описание в манифесте — на английском.
+разработки; описание в манифесте — на английском. В 0.8.0 добавлены локализованные названия правил `rule.enSpelling`,
+`rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`.
 
 ### Приватность и ограничения
 
@@ -248,13 +278,15 @@ JS-проверки), тип/источник/число слов, ошибки 
 - **Словари:** автопапки проекта `.opencode/prompt-fixer-dictionaries/*` читаются как данные (без исполнения JS);
   npm-модули, JS-проверки и модули по явному пути — это код, как и любые зависимости проекта; подключайте только
   доверенные (лицензию проверяйте сами).
-- **Уровень проверки:** словарь покрывает морфологию и современную лексику, близко к Windows, но согласование родов,
-  падежей, стиль, причастные/деепричастные обороты и сложные придаточные не проверяются; английская орфография не
-  проверяется (кроме распознавания раскладки и частых английских слов); эвристики пунктуации и слитных/разорванных
-  слов могут ошибаться (они `ambiguous`, в режиме «Спрашивать» без пользователя не применяются; при отправке
-  исправляются только если пользователь включил `autoFixOnSend: true` и `fixAmbiguous: true`). Правило
+- **Уровень проверки:** русский словарь покрывает морфологию и современную лексику, близко к Windows, но
+  согласование родов и падежей, стиль, причастные/деепричастные обороты и сложные придаточные не проверяются.
+  Английская орфография проверяется через `dictionary-en` + `data/en-tech.txt` (не грамматика); китайский — это
+  курируемый список 112 частых опечаток (`data/zh-typos.txt`) плюс сегментация jieba для повторов, разорванных
+  слов и эвристик пробелов/пунктуации, а не полная грамматика китайского. Эвристики пунктуации и
+  слитных/разорванных слов могут ошибаться (они `ambiguous`, в режиме «Спрашивать» без пользователя не применяются;
+  при отправке исправляются только если пользователь включил `autoFixOnSend: true` и `fixAmbiguous: true`). Правило
   `phrase_spacing` уверенное только для словарно-подтверждённых разбиений подозрительных групп; обычные фразы оно не
-  трогает.
+  трогает. Код, идентификаторы, CLI-флаги, вызовы, dotted names, URL и e-mail защищены.
 - **Блокировка отправки (по умолчанию выключена):** по умолчанию `allowSendWithErrors: true` и `autoFixOnSend: false`,
   поэтому hook ничего не блокирует и не меняет. Если пользователь включил `autoFixOnSend: true` и выключил
   `allowSendWithErrors` (`false`), то при оставшихся находках OpenCode не допускает промпт к модели; в CLI это
@@ -276,8 +308,9 @@ JS-проверки), тип/источник/число слов, ошибки 
 
 - `status` → `{ ok, version, rpcVersion: 3, dictionaryLoaded, dictionary, autoFixOnSend, fixAmbiguous,
   allowSendWithErrors, customFixes, historyCount, hasProject }`; `dictionary` содержит `dictionary`, `license`,
-  `ruWords`, `ruLemmas`, `freqWords`, `enWords`, `ruForms`, `modules: [{ id, kind, words, loaded, source, license?,
-  removable }]`, `moduleErrors`, `disabled`, `checkers`;
+  `ruWords`, `ruLemmas`, `freqWords`, `enWords`, `ruForms`, `enDictWords`, `enTechWords`, `zhWords`, `zhTypos`,
+  `enDictionary`, `zhDictionary`, `modules: [{ id, kind, words, loaded, source, license?, removable }]`,
+  `moduleErrors`, `disabled`, `checkers`;
 - `analyze({ text, maxIssues?, extraWords?, customFixes? })` → `{ ok, issues, counts, total, truncated, chars }`
   (учитывает загруженные checker-модули);
 - `resolve({ text, items: [{ id, original, candidates }], model? })` → `{ ok, choices: { id: index }, resolved }`;
@@ -289,40 +322,57 @@ JS-проверки), тип/источник/число слов, ошибки 
 - `ai({ text, request, model? })` → `{ ok, text }` или `{ ok: false, error }`.
 
 Формат находки: `{ id, kind, rule, start, end, original, replacement, candidates: [{ value, score? }], ambiguous, note }`.
-`kind` ∈ `typo | layout | split | join | repeat | space | punct | brand | grammar | custom | external`.
-`rule` ∈ `spelling | word_split | word_join | phrase_spacing | en_layout | ru_layout | mixed_layout | brand_translit |
-tsya_infinitive | tsya_third_person | custom_fix | fused_phrase | space_before_punct | space_after_punct |
-sentence_period | comma_before_conjunction | comma_before_but | intro_word | repeated_word | external_check |
-<rule стороннего проверщика>`.
+`kind` ∈ `typo | layout | split | join | repeat | space | punct | brand | grammar | custom | external | en_spelling |
+zh_typo | zh_punctuation | zh_spacing`.
+`rule` ∈ `spelling | en_spelling | zh_typo | zh_punctuation | zh_spacing | word_split | word_join | phrase_spacing |
+en_layout | ru_layout | mixed_layout | brand_translit | tsya_infinitive | tsya_third_person | custom_fix | fused_phrase |
+space_before_punct | space_after_punct | sentence_period | comma_before_conjunction | comma_before_but | intro_word |
+repeated_word | external_check | <rule стороннего проверщика>`.
 
 ### Проверки
 
-- `npm test` — **57/57 PASS**: 34 теста `test/core.test.mjs` (реальный встроенный словарь: опечатки, современная
-  ИТ-лексика, строгая база `dictionary-ru@3` и `лась`/`сино`, слитные сочетания и контекст числа, исправление
-  перепутанных пробелов в фразах и его границы, бренды, `-тся/-ться`, частицы, разорванные слова без ложных замен,
-  словарные модули, checker-модуль и защита от падений, установка словарей с Windows-1251/KOI8-R, отключение/включение,
-  конфиг проекта, `fixPromptForSend` с флагами, применение правок) и 23 теста `test/gui.test.mjs` (mock-хост GUI: слот
-  `composer.before`, панель, разбор по одной, «Исправить всё», Ask/Auto с `resolve`, свой вариант и Enter,
-  многошаговая отмена, история hook, счётчик `N из M`, устаревшая правка, переключатели отправки, вкладка «Словарь» с
-  файлами/папкой/модулем/отключением, вкладка «ИИ» с запросом/ответом/заменой/отменой/ошибкой, встроенная панель в
-  новом чате, кнопки-иконки отмены/повтора/ИИ-исправления и применение ИИ в один клик, локали RU/EN/ZH с равными
-  наборами ключей, манифест, RPC v3, статический запрет сети/процессов/eval).
-- Живые проверки OpenCode 0.4.0–0.6.2 — в `docs/VERIFICATION.md`; для 0.7.0 выполнены автоматические тесты и
-  mock-хост проверки. Живая визуальная проверка Desktop для 0.7.0 отмечена как UNKNOWN в `docs/VERIFICATION.md` до
+- `npm test` — **59/59 PASS**: 36 тестов `test/core.test.mjs` (реальные встроенные словари: русские опечатки,
+  современная ИТ-лексика, строгая база `dictionary-ru@3` и `лась`/`сино`, слитные сочетания и контекст числа,
+  исправление перепутанных пробелов в фразах и его границы, бренды, `-тся/-ться`, частицы, разорванные слова без
+  ложных замен, словарные модули, checker-модуль и защита от падений, установка словарей с Windows-1251/KOI8-R,
+  отключение/включение, конфиг проекта, `fixPromptForSend` с флагами, применение правок; новые английские тесты:
+  `en_spelling` `teh → the`, `recieve → receive`, варианты, повторы английских слов, защита кода/идентификаторов/
+  CLI-флагов/dotted/URL/e-mail; новые китайские тесты: `zh_typo`, `zh_punctuation`, `zh_spacing`, `repeated_word`,
+  `word_join`, защита кода) и 23 теста `test/gui.test.mjs` (mock-хост GUI: слот `composer.before`, панель, разбор по
+  одной, «Исправить всё», Ask/Auto с `resolve`, свой вариант и Enter, многошаговая отмена, история hook, счётчик
+  `N из M`, устаревшая правка, переключатели отправки, вкладка «Словарь» с файлами/папкой/модулем/отключением и
+  счётчиками RU/EN/ZH, вкладка «ИИ» с запросом/ответом/заменой/отменой/ошибкой, встроенная панель в новом чате,
+  кнопки-иконки отмены/повтора/ИИ-исправления и применение ИИ в один клик, локали RU/EN/ZH с равными наборами ключей
+  и новыми названиями правил, манифест, RPC v3, статический запрет сети/процессов/eval).
+- Живые проверки OpenCode 0.4.0–0.6.2 — в `docs/VERIFICATION.md`; для 0.7.0–0.8.0 выполнены автоматические тесты и
+  mock-хост проверки. Живая визуальная проверка Desktop для 0.8.0 отмечена как UNKNOWN в `docs/VERIFICATION.md` до
   подтверждения в живом окне; для проверки установите локальную сборку или тег GitHub.
-- `docs/DICTIONARIES.md` — форматы модулей, подключение через GUI и вручную, ограничения.
-  `docs/VERIFICATION.md` — полный журнал проверок. `docs/COMMUNITY_DICTIONARY.md` — план общего словаря правок
-  сообщества (пока не реализовано). `docs/LOCALIZATION.md` — языки и проходы проверки перевода.
+- `docs/DICTIONARIES.md` — форматы модулей, подключение через GUI и вручную, ограничения, встроенные английский и
+  китайский словари. `docs/VERIFICATION.md` — полный журнал проверок. `docs/COMMUNITY_DICTIONARY.md` — план общего
+  словаря правок сообщества (пока не реализовано). `docs/LOCALIZATION.md` — языки и проходы проверки перевода.
+  `docs/SUBAGENTS.md` — роли и правила проектных субагентов.
+
+### Субагенты и приёмка
+
+- Проектные субагенты лежат в `.opencode/agents/`: `project-manager` (администратор/руководитель),
+  `code-developer` (только код, тесты, данные, документация — без коммитов/push), `code-verifier` (только проверка:
+  read-only и тесты, PASS/FAIL с доказательствами), `acceptance-reviewer` (независимая приёмка).
+- Отчёты короткие и по делу; приёмка строгая 0–10: принимать только **>= 8.5/10**, **8.4/10 и ниже → REWORK**.
+  Роли и правила — `docs/SUBAGENTS.md`.
 
 ### Лицензия и данные
 
-Код — MIT (`LICENSE`). Базовый словарь — `dictionary-ru` (LibreOffice/wooorm, BSD-3-Clause). Встроенный
-`data/ru-dict/` — `ru-spelling-dictionary` v1.0.9 (`Goudron/ru-spelling-dictionary`), лицензия **MPL-2.0**
-(`data/ru-dict/LICENSE`), данные также производны от OpenCorpora (**CC BY-SA 3.0**); исходные файлы KOI8-R
-перекодированы в UTF-8 без изменения состава слов; теперь это опциональный модуль `ru-extended`, а не база по
-умолчанию. Частотные списки `data/ru-freq.txt` (30 000 русских словоформ) и `data/en-common.txt` (5 000 английских) —
-производные от [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (**CC BY-SA 4.0**), см. `data/README.md`
-и `CREDITS.md`. `nspell` (MIT); сторонние словарные модули сохраняют собственные лицензии. Идеи правил слитных
+Код — MIT (`LICENSE`). Русский базовый словарь — `dictionary-ru` (LibreOffice/wooorm, BSD-3-Clause). Английский
+словарь — `dictionary-en@4.0.0` (Hunspell, **MIT AND BSD**); install scripts копируют `dictionary-en` вместе с
+остальными рантайм-зависимостями. Встроенный `data/ru-dict/` — `ru-spelling-dictionary` v1.0.9
+(`Goudron/ru-spelling-dictionary`), лицензия **MPL-2.0** (`data/ru-dict/LICENSE`), данные также производны от
+OpenCorpora (**CC BY-SA 3.0**); исходные файлы KOI8-R перекодированы в UTF-8 без изменения состава слов; теперь это
+опциональный модуль `ru-extended`, а не база по умолчанию. Китайский список слов `data/zh-dict.txt` (349 040 слов) —
+производный от [fxsjy/jieba](https://github.com/fxsjy/jieba) (**MIT**, см. `data/zh-dict.LICENSE`); курируемые
+`data/zh-typos.txt` (112 записей) и `data/en-tech.txt` поддерживаются проектом под **MIT**. Частотные списки
+`data/ru-freq.txt` (30 000 русских словоформ) и `data/en-common.txt` (5 000 английских) — производные от
+[FrequencyWords](https://github.com/hermitdave/FrequencyWords) (**CC BY-SA 4.0**), см. `data/README.md` и
+`CREDITS.md`. `nspell` (MIT); сторонние словарные модули сохраняют собственные лицензии. Идеи правил слитных
 сочетаний/контекста — из открытых обзоров [Orthos](https://github.com/xa9e/orthos) (AGPL, код не копировался) и
 LanguageTool; см. `CREDITS.md` и `docs/DICTIONARIES.md`.
 
@@ -333,7 +383,7 @@ LanguageTool; см. `CREDITS.md` и `docs/DICTIONARIES.md`.
 | [Model Health](https://github.com/sunpole/opencode-model-health) | Здоровье моделей, цены и доступность в боковой панели OpenCode Desktop |
 | [Go Usage Pin](https://github.com/sunpole/opencode-go-usage-pin) | Закреплённые лимиты OpenCode Go (5ч / неделя / месяц) с точными оповещениями |
 | [AB Lab](https://github.com/sunpole/opencode-ab-lab) | A/B-проверка плагинов оптимизации OpenCode на реальных проектах |
-| [Prompt Fixer](https://github.com/sunpole/opencode-prompt-fixer) | Проверяет русские промпты — опечатки, раскладка, пробелы, пунктуация, ИИ-исправление — до отправки |
+| [Prompt Fixer](https://github.com/sunpole/opencode-prompt-fixer) | Проверяет русские, английские и китайские промпты — опечатки, раскладка, пробелы, пунктуация, ИИ-исправление — до отправки |
 
 **Контакты:** GitHub Issues этого репозитория · Telegram [@SunPole](https://t.me/SunPole) · Мейнтейнер
 [@sunpole](https://github.com/sunpole) · [Стандарт плагинов](docs/PLUGIN_STANDARD.md)

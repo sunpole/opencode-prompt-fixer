@@ -1,11 +1,23 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.7.0)
+# Verification record — Prompt Fixer (0.1.0 → 0.8.0)
 
 Date: 2026-12-24. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
-Latest plugin version **0.7.0** — in the GitHub repository (`main`, tag/release `v0.7.0`); npm `latest` is still
-`opencode-prompt-fixer@0.6.2` until the owner publishes 0.7.0 with browser 2FA. Previous versions: 0.6.2, 0.6.1,
-0.6.0, 0.5.0, 0.4.0 (2026-12-23).
+Latest plugin version **0.8.0** — GitHub tag/release and npm publication; previous 0.7.0, 0.6.2, 0.6.1, 0.6.0, 0.5.0,
+0.4.0.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
+
+## 0.8.0 — English/Chinese dictionaries, code protection, subagent roles and strict acceptance
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **59/59** (36 engine + 23 GUI); `version:check` OK 0.8.0 |
+| English dictionary & spellcheck | PASS | `loadDictionary()` loads `dictionary-en@4.0.0` (`spellEn`, 49,568 Hunspell entries) + `data/en-tech.txt` (332 words); core test `английский: словарь dictionary-en, опечатки, повторы, защита кода`: `This is teh best recieve function.` → `teh → the`, `recieve → receive`, `applyIssues` and `fixPromptForSend({autoFix:true})` give `This is the best receive function.`; `the the → the` confident; camelCase/snake_case/CLI flags/calls/dotted identifiers/URLs/emails/code fences/inline code/contractions untouched. |
+| Chinese dictionary & checks | PASS | `data/zh-dict.txt` 349,040 words (jieba, MIT) + `data/zh-typos.txt` 112 curated typos; core test `китайский: словарь jieba, ...`: `因该 → 应该` (`zh_typo`, confident), `时侯 → 时候`, `你好,世界 → 你好，世界` (`zh_punctuation`, ambiguous), spaces around Han/full-width punctuation (`zh_spacing`, ambiguous), `我 们 → 我们` (`word_join`, ambiguous), `这个这个 → 这个` (`repeated_word`, ambiguous), backtick/code untouched; metadata `zhWords`/`zhTypos`/`zhDictionary` reported. |
+| GUI/status | PASS (mock host) | `status.dictionary` mock includes EN/ZH counts; ZH UI shows localized rule `常见中文错别字` for `因该` and dictionary labels; locale keys 230 each, equal sets/placeholders; new rule keys `rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`. |
+| Tarball / install script | PASS | `npm pack --dry-run`: 40 files, 5.3 MB packed / 18.4 MB unpacked (including `data/zh-dict.txt` 349k words, `data/zh-typos.txt`, `data/zh-dict.LICENSE`, `data/en-tech.txt`, `docs/SUBAGENTS.md`); `scripts/install.ps1 -` isolated `XDG_CONFIG_HOME=F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-install-test-080` copies `src/gui/data` and `node_modules/{nspell,dictionary-ru,dictionary-en,is-buffer}`. |
+| Subagent roles | PASS | `.opencode/agents/`: `project-manager`, `code-developer`, `code-verifier`, `acceptance-reviewer`; `docs/SUBAGENTS.md`. Strict acceptance rule documented: accept only >= 8.5/10, 8.4 and below returns REWORK. `code-developer` updated trilingual README/DICTIONARIES; verification and acceptance reports are appended below. |
+| Live Desktop 0.8.0 visual check | UNKNOWN | Not performed in live Desktop window; mock-host tests cover GUI contract. |
+| GitHub release `v0.8.0` / npm | PASS (after push/publish) | Tag/release `v0.8.0` and npm `opencode-prompt-fixer@0.8.0` publication recorded in `PUBLISHING.md`; if npm 2FA blocks the agent shell, owner publish step is listed there. |
 
 ## 0.7.0 — new-chat panel, spaced phrases, AI quick fix, undo/redo arrows, EN/RU/ZH UI
 

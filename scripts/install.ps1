@@ -6,7 +6,7 @@ Installs (or removes) the Prompt Fixer plugin for OpenCode V2 / OpenCode Desktop
 .DESCRIPTION
 Copies the plugin package into:
   $XDG_CONFIG_HOME/opencode/plugins/opencode-prompt-fixer   (or %USERPROFILE%\.config\opencode\plugins\opencode-prompt-fixer)
-together with its runtime npm dependencies (nspell, dictionary-ru, is-buffer) from node_modules.
+together with its runtime npm dependencies (nspell, dictionary-ru, dictionary-en, is-buffer) from node_modules.
 Run `npm install` in the repository first (or install the published package with `opencode plugin add opencode-prompt-fixer`).
 No network calls are made by this script.
 
@@ -43,7 +43,7 @@ if (-not (Test-Path -LiteralPath (Join-Path $root 'package.json')) -or
     -not (Test-Path -LiteralPath (Join-Path $root 'src\index.ts'))) {
     throw "package.json / src\index.ts were not found next to this script. Run the script from a repository checkout."
 }
-foreach ($dep in @('nspell', 'dictionary-ru', 'is-buffer')) {
+foreach ($dep in @('nspell', 'dictionary-ru', 'dictionary-en', 'is-buffer')) {
     if (-not (Test-Path -LiteralPath (Join-Path $root "node_modules\$dep"))) {
         throw "node_modules\$dep not found. Run 'npm install' in the repository first (dependencies are needed at runtime)."
     }
@@ -67,7 +67,7 @@ foreach ($extra in @('package.json', 'README.md', 'CHANGELOG.md', 'LICENSE', 'CR
 }
 $nm = Join-Path $dest 'node_modules'
 New-Item -ItemType Directory -Force -Path $nm | Out-Null
-foreach ($dep in @('nspell', 'dictionary-ru', 'is-buffer')) {
+foreach ($dep in @('nspell', 'dictionary-ru', 'dictionary-en', 'is-buffer')) {
     Copy-Item -LiteralPath (Join-Path $root "node_modules\$dep") -Destination (Join-Path $nm $dep) -Recurse -Force
 }
 

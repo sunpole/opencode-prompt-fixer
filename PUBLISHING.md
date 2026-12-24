@@ -2,7 +2,16 @@
 
 ## Current state (2026-12-24)
 
-- **0.7.0 in GitHub repository:** `main` = `c6e9ae0` (+ docs), annotated tag/release `v0.7.0`
+- **0.8.0:** GitHub `main` + annotated tag/release `v0.8.0` (see commit below); npm `opencode-prompt-fixer@0.8.0`
+  publication is executed after the GitHub release (check `npm view opencode-prompt-fixer version`; if npm auth requires
+  the owner's 2FA, run `npm publish --access public` interactively in this folder). Tarball: 40 files, 5.3 MB packed /
+  18.4 MB unpacked. **Changes:** English spelling `dictionary-en@4.0.0` (~49,568 Hunspell entries) + `data/en-tech.txt`
+  + `en_spelling`/English repeats/code protection; Chinese `data/zh-dict.txt` (349,040 jieba words, MIT) +
+  `data/zh-typos.txt` (112 curated typos, MIT) + `zh_typo`/`zh_punctuation`/`zh_spacing`/`repeated_word`/`word_join`;
+  localized rules RU/EN/ZH (230 keys each); subagents `.opencode/agents/{project-manager,code-developer,code-verifier,
+  acceptance-reviewer}` with minimal reports and strict acceptance (>= 8.5/10 accept, <= 8.4 REWORK); `docs/SUBAGENTS.md`;
+  `npm test` **59/59 PASS** (36 engine + 23 GUI), `version:check` OK 0.8.0. Live Desktop 0.8.0 visual check — UNKNOWN.
+- **0.7.0 (2026-12-24, superseded by 0.8.0):** `main` = `c6e9ae0` (+ docs), annotated tag/release `v0.7.0`
   (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.7.0`); **npm 0.7.0 NOT published** — npm
   `latest` remains `opencode-prompt-fixer@0.6.2`; the owner publishes 0.7.0 with browser 2FA:
   `cd opencode-prompt-fixer && npm publish --access public` (35 files, 3.5 MB packed / 14.1 MB unpacked).

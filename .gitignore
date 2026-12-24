@@ -2,4 +2,6 @@ node_modules/
 *.tmp-*
 *.log
 .DS_Store
-.opencode/
+.opencode/*
+!.opencode/agents/
+!.opencode/agents/**

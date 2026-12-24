@@ -1,33 +1,39 @@
 # Prompt Fixer
 
-[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-57%2F57-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
+[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-59%2F59-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
 
 **English** · [Русский](README.ru.md) · [中文](README.zh.md)
 
-**OpenCode V2 server plugin + OpenCode Desktop GUI plugin that proofreads Russian prompts before sending: a strict
-Russian dictionary (`dictionary-ru`) + curated modern IT/AI vocabulary, typos, keyboard layout, brand transliterations,
-hyphenated particles, fused phrases (`незнаю → не знаю`, `врятли → вряд ли`), misplaced spaces in phrases
-(`ка к-то та кможн обыло → как-то так можно было`), -тся/-ться, spacing and punctuation; optional (opt-in) auto-fix on
-send and blocking while errors remain; dictionaries and third-party check modules in the panel (including optional
-extended `ru-extended` Hunspell dictionary); an AI prompt assistant with a one-click icon-only AI fix button; undo/redo
-arrow buttons in the composer bar; a panel that works in a new chat before the first message; and a complete interface
-in English, Russian and Simplified Chinese.**
+**OpenCode V2 server plugin + OpenCode Desktop GUI plugin that proofreads Russian, English and Chinese prompts before
+sending: a strict Russian dictionary (`dictionary-ru`) + curated modern IT/AI vocabulary, English spelling via
+`dictionary-en` + curated tech vocabulary (`data/en-tech.txt`), curated Chinese typos + jieba word list
+(`data/zh-dict.txt`), typos, keyboard layout, brand transliterations, hyphenated particles, fused phrases
+(`незнаю → не знаю`, `врятли → вряд ли`), misplaced spaces in phrases (`ка к-то та кможн обыло → как-то так можно
+было`), -тся/-ться, spacing and punctuation; optional (opt-in) auto-fix on send and blocking while errors remain;
+dictionaries and third-party check modules in the panel (including optional extended `ru-extended` Hunspell
+dictionary); an AI prompt assistant with a one-click icon-only AI fix button; undo/redo arrow buttons in the composer
+bar; a panel that works in a new chat before the first message; and a complete interface in English, Russian and
+Simplified Chinese.**
 
-Status: **0.7.0 in the GitHub repository** — `main` + tag/release `v0.7.0`. npm `latest` is still
-`opencode-prompt-fixer@0.6.2` (the owner publishes 0.7.0 with browser 2FA:
-`cd opencode-prompt-fixer && npm publish --access public`). Installation from GitHub:
-`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.7.0`; installation from npm for 0.6.2:
-`opencode plugin add opencode-prompt-fixer@0.6.2`.
+Status: **0.8.0 in the GitHub repository** — `main` + tag/release `v0.8.0`. npm `latest` — `opencode-prompt-fixer@0.8.0`
+(0.8.0 release; npm latest = 0.8.0). Installation from GitHub:
+`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`; installation from npm:
+`opencode plugin add opencode-prompt-fixer@0.8.0`.
 
-**Main in 0.7.0:** the panel opens in a new chat before the first message (inline in the `composer.before` strip on the
-draft route, since `Layout.OpenPanel` needs an active session); misplaced spaces in phrases are fixed by the new
-`phrase_spacing` rule; the composer bar has an icon-only AI quick-fix button (brain icon) that fixes errors and spelling
-through the composer model and puts the result into the composer in one press, preceded by icon-only Undo (`arrow-left`)
-and Redo (`arrow-right`) buttons; the interface is fully localized in English, Russian and Simplified Chinese, reviewed by
-independent subagents (English twice, Chinese four times) under a development administrator/lead. Tests: **57/57 PASS**
-(34 engine + 23 GUI). Previous npm publication: 0.6.2 (focus fix for `ui.field` in Desktop 2.6.7); 0.6.1 (frequency
-fallback for far typos: `оспики`/`осибки`/`ошпики` → `ошибки`); 0.6.0 (strict `dictionary-ru@3` base, fused phrases,
-optional `ru-extended`).
+**Main in 0.8.0:** English spelling checks with `dictionary-en@4.0.0` (~49,568 words) + `data/en-tech.txt` (tech
+vocabulary) and `en_spelling` (`teh → the`, `recieve → receive`, up to 8 candidates); repeated English words; code and
+identifier protection (fenced/inline code, camelCase/PascalCase/snake_case, CLI flags, calls, dotted identifiers, URLs,
+e-mail); Chinese checks with `data/zh-dict.txt` (349,040 jieba words, MIT) and curated `data/zh-typos.txt` (112 typos,
+MIT): `zh_typo` (`因该 → 应该`, `时侯 → 时候`), `zh_punctuation` (`你好,世界 → 你好，世界`, ambiguous), `zh_spacing`
+(extra spaces between CJK characters / around full-width punctuation, ambiguous), `repeated_word` (`这个这个 → 这个`),
+`word_join` (`我 们 → 我们`); new `status.dictionary` counters (`enDictWords`, `enTechWords`, `zhWords`, `zhTypos`,
+`enDictionary`, `zhDictionary`), RU/EN/ZH counters in the Dictionary panel, and localized rules `rule.enSpelling`,
+`rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`; subagents and acceptance in `.opencode/agents/`
+(`project-manager`, `code-developer`, `code-verifier`, `acceptance-reviewer`, see `docs/SUBAGENTS.md`). Tests:
+**59/59 PASS** (36 engine + 23 GUI). Previous npm publications: 0.7.0 (panel in a new chat before the first message,
+`phrase_spacing`, one-click AI quick-fix button, EN/ZH/RU interface); 0.6.2 (focus fix for `ui.field` in Desktop
+2.6.7); 0.6.1 (frequency fallback for far typos: `оспики`/`осибки`/`ошпики` → `ошибки`); 0.6.0 (strict `dictionary-ru@3`
+base, fused phrases, optional `ru-extended`).
 
 OpenCode and OpenCode Desktop are developed by the OpenCode team ([opencode.ai](https://opencode.ai)); this is an
 unofficial community plugin, not affiliated with or endorsed by the OpenCode team.
@@ -40,6 +46,13 @@ unofficial community plugin, not affiliated with or endorsed by the OpenCode tea
   (`чтото → что-то`), fused phrases (`незнаю → не знаю`, `врятли → вряд ли`), `-тся/-ться`, spacing, punctuation and
   phrases with misplaced spaces (`ка к-то та кможн обыло → как-то так можно было`); flags `лась`/`сино` while
   `лиса`/`сено` stay valid.
+- **English spelling (0.8.0):** `dictionary-en@4.0.0` (~49,568 words, Hunspell) + `data/en-tech.txt` tech vocabulary;
+  `en_spelling` catches English typos (`teh → the`, `recieve → receive`) with up to 8 candidates, plus repeated English
+  words; code and identifiers are protected.
+- **Chinese checks (0.8.0):** curated typos `data/zh-typos.txt` (112 entries, MIT) with `zh_typo` (`因该 → 应该`,
+  `时侯 → 时候`), full-width punctuation `zh_punctuation` (`你好,世界 → 你好，世界`, ambiguous), extra spaces
+  `zh_spacing` (ambiguous), repeated words (`这个这个 → 这个`) and space-split words (`我 们 → 我们`) via
+  `data/zh-dict.txt` (349,040 jieba words, MIT).
 - **Opt-in auto-fix and fail-closed send (since 0.5.0):** by default the plugin only checks and shows findings —
   `autoFixOnSend: false`, `fixAmbiguous: false`, `allowSendWithErrors: true` — so it never rewrites or blocks prompts
   unless you enable it. Turn on "Auto-fix on send" (and optionally switch off "Allow sending with unfixed errors" to
@@ -64,14 +77,13 @@ Requirements: OpenCode Desktop 2.6.6+ (GUI contract `1.22`) or OpenCode server 2
 local development. Plugin code never calls the network; only OpenCode calls the model when the AI assistant, AI quick
 fix, or Auto mode asks for it.
 
-1. **GitHub (0.7.0):** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.7.0` (without the tag, the latest
-   `main` is installed). GitHub tag/release `v0.7.0` is published; the release includes the 0.7.0 changes above.
-2. **npm (0.6.2 published, 0.7.0 pending owner 2FA):** `opencode plugin add opencode-prompt-fixer@0.6.2`; after the
-   owner publishes 0.7.0: `opencode plugin add opencode-prompt-fixer@0.7.0`. Check with `opencode plugin list`
-   (`u-prompt-fixer 0.6.2 opencode-prompt-fixer@0.6.2`) and `opencode plugin check` (`current`).
+1. **GitHub (0.8.0):** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0` (without the tag, the latest
+   `main` is installed). GitHub tag/release `v0.8.0` is published; the release includes the 0.8.0 changes above.
+2. **npm (0.8.0):** `opencode plugin add opencode-prompt-fixer@0.8.0` (0.8.0 release; npm latest = 0.8.0). Check with
+   `opencode plugin list` (`u-prompt-fixer 0.8.0 opencode-prompt-fixer@0.8.0`) and `opencode plugin check` (`current`).
 3. **Local checkout:** `git clone`, `npm install`, then `./scripts/install.ps1` (Windows) or `sh scripts/install.sh`
    (macOS/Linux) — copies `src`, `gui`, `data` (including the optional bundled dictionary `data/ru-dict/`),
-   `package.json` and runtime dependencies (`nspell`, `dictionary-ru`, `is-buffer`) into
+   `package.json` and runtime dependencies (`nspell`, `dictionary-ru`, `dictionary-en`, `is-buffer`) into
    `~/.config/opencode/plugins/opencode-prompt-fixer`; or add the project folder to `plugins` in the global
    `~/.config/opencode/opencode.jsonc` after `npm install`. Remove any duplicate `opencode plugin add` entry.
 4. OpenCode reloads server plugins itself; the GUI panel in an open Desktop window may need a window reload. Approve the
@@ -84,7 +96,7 @@ for its project):
 {
   "plugins": [
     {
-      "package": "opencode-prompt-fixer@0.7.0",
+      "package": "opencode-prompt-fixer@0.8.0",
       "options": {
         "autoFixOnSend": false,
         "fixAmbiguous": false,
@@ -146,14 +158,33 @@ for its project):
 - **Custom variant:** in the error card type your own variant and press Apply custom / Remember — stored in Desktop
   `Store` (`customFixes`, up to 100). Per-project replacements: `.opencode/prompt-fixer-words.txt` with lines
   `слово => замена`.
-- **Never touched:** fenced code blocks, inline code, URLs, markdown links, file paths, `@mentions`, slash commands,
-  e-mail, file names, identifiers with digits/underscores, real English words.
+- **Never touched:** fenced code blocks, inline code, camelCase/PascalCase/snake_case identifiers, CLI flags, calls,
+  dotted identifiers, URLs, markdown links, file paths, `@mentions`, slash commands, e-mail, file names, identifiers
+  with digits/underscores.
+
+### English and Chinese checks (0.8.0)
+
+- **English spelling (`src/core.mjs`):** base `dictionary-en@4.0.0` (~49,568 words, Hunspell, MIT AND BSD) + curated
+  `data/en-tech.txt` tech vocabulary (`opencode`, `npm`, `const`, `async`, `webhook`, …). Rule `en_spelling` catches
+  typos (`teh → the`, `recieve → receive`) with up to 8 candidates and case matching; repeated English words
+  (`the the → the`) are flagged.
+- **Code and identifier protection (0.8.0):** fenced and inline code, camelCase/PascalCase/snake_case identifiers,
+  CLI flags (`--flag`), calls (`foo()`), dotted identifiers (`a.b.c`), URLs and e-mail are never touched by English or
+  Chinese rules.
+- **Chinese (`src/core.mjs`, `src/dictionary.mjs`):** `data/zh-dict.txt` (349,040 Simplified Chinese words with
+  frequencies from jieba, MIT; see `data/zh-dict.LICENSE`) and curated `data/zh-typos.txt` (112 common typos, MIT).
+  Rules: `zh_typo` (`因该 → 应该`, `时侯 → 时候`), `zh_punctuation` (`你好,世界 → 你好，世界`, ambiguous),
+  `zh_spacing` (extra spaces between characters and around full-width punctuation, ambiguous), `repeated_word`
+  (`这个这个 → 这个`), `word_join` (`我 们 → 我们`).
+- **Dictionary panel and localization (0.8.0):** `status.dictionary` adds `enDictWords`, `enTechWords`, `zhWords`,
+  `zhTypos`, `enDictionary`, `zhDictionary`; the panel shows RU/EN/ZH dictionary counters; new localized rules
+  `rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing` in EN/RU/ZH.
 
 ### Dictionaries and third-party checks (Dictionary tab)
 
 Connect dictionaries and checkers directly in the panel: list of loaded dictionaries/checks (bundled, project folders,
-npm/`github:`/paths, JS checks), kind/source/word count, load errors, buttons **Add files…**, **Add folder…**, module
-field + **Connect**, and **Disable / Enable / Remove from list**:
+npm/`github:`/paths, JS checks), kind/source/word count, RU/EN/ZH dictionary counters, load errors, buttons **Add
+files…**, **Add folder…**, module field + **Connect**, and **Disable / Enable / Remove from list**:
 
 - `.aff` + `.dic` (Hunspell; KOI8-R, Windows-1251 and UTF-8 are converted to UTF-8 automatically), `.txt` / `.json`
   word lists (UTF-8 or Windows-1251), `.mjs` / `.js` / `.cjs` (third-party checker or spell object) — data is copied to
@@ -205,8 +236,9 @@ button, AI button or command "Prompt Fixer: open panel"; closes with "Hide panel
   Review/Hide.
 - **History:** composer edits (time, what changed, before → after, "Restore this state") and send auto-fixes (last 20
   in server memory; what was fixed, before → after, "Restore original text").
-- **Dictionary:** dictionaries/checks management, custom replacements (`from → to`, removal), words to treat as
-  correct (add/remove), hint about `.opencode/prompt-fixer-words.txt`.
+- **Dictionary:** dictionaries/checks management, RU/EN/ZH dictionary counters (`enDictWords`, `enTechWords`,
+  `zhWords`, `zhTypos`), custom replacements (`from → to`, removal), words to treat as correct (add/remove), hint about
+  `.opencode/prompt-fixer-words.txt`.
 - **AI:** AI request, quick presets, answer, Replace prompt.
 - **Settings:** enable check, show bar, ambiguous mode, resolve by context in Auto mode, send switches
   (`autoFixOnSend`, `fixAmbiguous`, `allowSendWithErrors`), findings limit, current server options.
@@ -221,10 +253,11 @@ with choices; punctuation and glued/split words are applied only on explicit cho
 everything; for ambiguous words with several candidates the best one is chosen by the composer model via
 `experimental.generate.text` (strict JSON; local best fallback on error).
 
-**Languages (0.7.0):** the plugin interface follows the OpenCode Desktop locale: `en` (fallback `locales/en.json`),
-`ru` (`locales/ru.json`) and Simplified Chinese `zh` (`locales/zh.json`), with equal key sets. The English interface
-was independently reviewed twice and the Chinese interface four times by separate subagents under a development
-administrator/lead; publisher descriptions are in English.
+**Languages (0.7.0–0.8.0):** the plugin interface follows the OpenCode Desktop locale: `en` (fallback
+`locales/en.json`), `ru` (`locales/ru.json`) and Simplified Chinese `zh` (`locales/zh.json`), with equal key sets.
+The English interface was independently reviewed twice and the Chinese interface four times by separate subagents
+under a development administrator/lead; publisher descriptions are in English. 0.8.0 adds localized rule names
+`rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`.
 
 ### Privacy and limitations
 
@@ -240,12 +273,15 @@ administrator/lead; publisher descriptions are in English.
 - **Dictionaries:** auto-discovered project folders `.opencode/prompt-fixer-dictionaries/*` are read as data (no JS
   execution); npm modules, JS checkers and explicit path modules are code like any project dependency — connect only
   trusted ones (check licenses yourself).
-- **Check level:** the dictionary covers morphology and modern vocabulary, close to Windows, but gender/case agreement,
-  style, participial/adverbial phrases and complex clauses are not checked; English spelling is not checked (except
-  keyboard-layout detection and common English words); punctuation and spaced/glued-word heuristics may be wrong (they
-  are `ambiguous`, not applied without the user in Ask mode; on send they are fixed only when the user enabled
+- **Check level:** the Russian dictionary covers morphology and modern vocabulary, close to Windows, but Russian
+  gender/case agreement, style, participial/adverbial phrases and complex clauses are not checked. English spelling is
+  checked with `dictionary-en` + `data/en-tech.txt` (not grammar); Chinese is covered by a curated list of 112 common
+  typos (`data/zh-typos.txt`) plus jieba segmentation for repeated words, space-split words and spacing/punctuation
+  heuristics — it is not full Chinese grammar. Punctuation and spaced/glued-word heuristics may be wrong (they are
+  `ambiguous`, not applied without the user in Ask mode; on send they are fixed only when the user enabled
   `autoFixOnSend: true` and `fixAmbiguous: true`). Phrase `phrase_spacing` is confident only for dictionary-validated
-  segments of suspicious runs; it does not apply to normal phrases.
+  segments of suspicious runs; it does not apply to normal phrases. Code, identifiers, CLI flags, calls, dotted names,
+  URLs and e-mail are protected.
 - **Send blocking (off by default):** defaults are `allowSendWithErrors: true` and `autoFixOnSend: false`, so the hook
   neither changes nor blocks anything. If the user enables `autoFixOnSend: true` and turns off `allowSendWithErrors`
   (`false`), remaining findings make OpenCode refuse the prompt to the model: CLI `UnexpectedStatus: 500`, exit code 1;
@@ -265,8 +301,9 @@ administrator/lead; publisher descriptions are in English.
 
 - `status` → `{ ok, version, rpcVersion: 3, dictionaryLoaded, dictionary, autoFixOnSend, fixAmbiguous,
   allowSendWithErrors, customFixes, historyCount, hasProject }`; `dictionary` contains `dictionary`, `license`,
-  `ruWords`, `ruLemmas`, `freqWords`, `enWords`, `ruForms`, `modules: [{ id, kind, words, loaded, source, license?,
-  removable }]`, `moduleErrors`, `disabled`, `checkers`;
+  `ruWords`, `ruLemmas`, `freqWords`, `enWords`, `ruForms`, `enDictWords`, `enTechWords`, `zhWords`, `zhTypos`,
+  `enDictionary`, `zhDictionary`, `modules: [{ id, kind, words, loaded, source, license?, removable }]`,
+  `moduleErrors`, `disabled`, `checkers`;
 - `analyze({ text, maxIssues?, extraWords?, customFixes? })` → `{ ok, issues, counts, total, truncated, chars }`
   (uses loaded checker modules);
 - `resolve({ text, items: [{ id, original, candidates }], model? })` → `{ ok, choices: { id: index }, resolved }`;
@@ -278,42 +315,58 @@ administrator/lead; publisher descriptions are in English.
 - `ai({ text, request, model? })` → `{ ok, text }` or `{ ok: false, error }`.
 
 Issue format: `{ id, kind, rule, start, end, original, replacement, candidates: [{ value, score? }], ambiguous, note }`.
-`kind` ∈ `typo | layout | split | join | repeat | space | punct | brand | grammar | custom | external`.
-`rule` ∈ `spelling | word_split | word_join | phrase_spacing | en_layout | ru_layout | mixed_layout | brand_translit |
-tsya_infinitive | tsya_third_person | custom_fix | fused_phrase | space_before_punct | space_after_punct |
-sentence_period | comma_before_conjunction | comma_before_but | intro_word | repeated_word | external_check |
-<third-party rule>`.
+`kind` ∈ `typo | layout | split | join | repeat | space | punct | brand | grammar | custom | external | en_spelling |
+zh_typo | zh_punctuation | zh_spacing`.
+`rule` ∈ `spelling | en_spelling | zh_typo | zh_punctuation | zh_spacing | word_split | word_join | phrase_spacing |
+en_layout | ru_layout | mixed_layout | brand_translit | tsya_infinitive | tsya_third_person | custom_fix | fused_phrase |
+space_before_punct | space_after_punct | sentence_period | comma_before_conjunction | comma_before_but | intro_word |
+repeated_word | external_check | <third-party rule>`.
 
 ### Verification
 
-- `npm test` — **57/57 PASS**: 34 tests in `test/core.test.mjs` (real bundled dictionary: typos, modern IT vocabulary,
-  strict `dictionary-ru@3` base and `лась`/`сино`, fused phrases and number context, spaced-phrase correction and its
-  boundaries, brands, `-тся/-ться`, particles, broken words without false part suggestions, spaced phrase
-  `ка к-то та кможн обыло → как-то так можно было`, dictionary modules, checker module and crash isolation, installing
-  dictionaries with Windows-1251/KOI8-R, disable/enable, project config, `fixPromptForSend` with flags, applying edits)
-  and 23 tests in `test/gui.test.mjs` (mock GUI host: composer slot, panel, per-item review, Fix all, Ask/Auto with
-  `resolve`, custom variant and Enter, multi-step undo/redo, hook history, `N of M` counter, stale edit, send switches,
-  Dictionary tab with files/folder/module/disable, AI tab with request/answer/replace/undo/error, draft new-chat inline
-  panel, icon-only undo/redo/AI quick-fix buttons and one-press AI apply, EN/ZH/RU locales with equal keys, manifest,
-  RPC v3, static guard against network/processes/eval).
-- Live OpenCode checks 0.4.0–0.6.2 are recorded in `docs/VERIFICATION.md`; 0.7.0 automated tests and mock-host checks
-  are in this release. Visual live Desktop check for 0.7.0 is listed as UNKNOWN in `docs/VERIFICATION.md` until
+- `npm test` — **59/59 PASS**: 36 tests in `test/core.test.mjs` (real bundled dictionaries: Russian typos, modern IT
+  vocabulary, strict `dictionary-ru@3` base and `лась`/`сино`, fused phrases and number context, spaced-phrase
+  correction and its boundaries, brands, `-тся/-ться`, particles, broken words without false part suggestions, spaced
+  phrase `ка к-то та кможн обыло → как-то так можно было`, dictionary modules, checker module and crash isolation,
+  installing dictionaries with Windows-1251/KOI8-R, disable/enable, project config, `fixPromptForSend` with flags,
+  applying edits; new English tests: `en_spelling` `teh → the`, `recieve → receive`, candidates, repeated English
+  words, code/identifier/CLI-flag/dotted/URL/e-mail protection; new Chinese tests: `zh_typo`, `zh_punctuation`,
+  `zh_spacing`, `repeated_word`, `word_join`, code protection) and 23 tests in `test/gui.test.mjs` (mock GUI host:
+  composer slot, panel, per-item review, Fix all, Ask/Auto with `resolve`, custom variant and Enter, multi-step
+  undo/redo, hook history, `N of M` counter, stale edit, send switches, Dictionary tab with files/folder/module/disable
+  and RU/EN/ZH counters, AI tab with request/answer/replace/undo/error, draft new-chat inline panel, icon-only
+  undo/redo/AI quick-fix buttons and one-press AI apply, EN/ZH/RU locales with equal keys and new rule names,
+  manifest, RPC v3, static guard against network/processes/eval).
+- Live OpenCode checks 0.4.0–0.6.2 are recorded in `docs/VERIFICATION.md`; 0.7.0–0.8.0 automated tests and mock-host
+  checks are in this release. Visual live Desktop check for 0.8.0 is listed as UNKNOWN in `docs/VERIFICATION.md` until
   confirmed in a live window; install the local build or GitHub tag to check.
-- `docs/DICTIONARIES.md` — module formats, GUI/manual connection, limitations.
-  `docs/VERIFICATION.md` — full verification journal. `docs/COMMUNITY_DICTIONARY.md` — plan for a shared community
-  fixes dictionary (not implemented yet). `docs/LOCALIZATION.md` — language coverage and review passes.
+- `docs/DICTIONARIES.md` — module formats, GUI/manual connection, limitations, built-in English and Chinese
+  dictionaries. `docs/VERIFICATION.md` — full verification journal. `docs/COMMUNITY_DICTIONARY.md` — plan for a shared
+  community fixes dictionary (not implemented yet). `docs/LOCALIZATION.md` — language coverage and review passes.
+  `docs/SUBAGENTS.md` — roles and rules of project subagents.
+
+### Subagents and acceptance
+
+- Project subagents live in `.opencode/agents/`: `project-manager` (administrator/lead), `code-developer` (code,
+  tests, data, docs only — no commits/push), `code-verifier` (read-only checks and tests, PASS/FAIL with evidence),
+  `acceptance-reviewer` (independent acceptance).
+- Reports are short and factual; acceptance is strict 0–10: accept only **>= 8.5/10**, **8.4/10 and below → REWORK**.
+  Roles and rules: `docs/SUBAGENTS.md`.
 
 ### License and data
 
-Code — MIT (`LICENSE`). Base dictionary — `dictionary-ru` (LibreOffice/wooorm, BSD-3-Clause). Bundled `data/ru-dict/`
-— `ru-spelling-dictionary` v1.0.9 (`Goudron/ru-spelling-dictionary`), license **MPL-2.0** (`data/ru-dict/LICENSE`),
-data also derived from OpenCorpora (**CC BY-SA 3.0**); source KOI8-R files converted to UTF-8 without changing the word
-list; now it is the optional `ru-extended` module, not the default. Frequency lists `data/ru-freq.txt` (30,000 Russian
-forms) and `data/en-common.txt` (5,000 English words) are derived from
-[FrequencyWords](https://github.com/hermitdave/FrequencyWords) (**CC BY-SA 4.0**), see `data/README.md` and
-`CREDITS.md`. `nspell` (MIT); third-party dictionary modules keep their own licenses. Ideas for fused phrases/context
-— from public reviews of [Orthos](https://github.com/xa9e/orthos) (AGPL, no code copied) and LanguageTool; see
-`CREDITS.md` and `docs/DICTIONARIES.md`.
+Code — MIT (`LICENSE`). Russian base dictionary — `dictionary-ru` (LibreOffice/wooorm, BSD-3-Clause). English
+dictionary — `dictionary-en@4.0.0` (Hunspell, **MIT AND BSD**); install scripts copy `dictionary-en` with the other
+runtime dependencies. Bundled `data/ru-dict/` — `ru-spelling-dictionary` v1.0.9 (`Goudron/ru-spelling-dictionary`),
+license **MPL-2.0** (`data/ru-dict/LICENSE`), data also derived from OpenCorpora (**CC BY-SA 3.0**); source KOI8-R
+files converted to UTF-8 without changing the word list; now it is the optional `ru-extended` module, not the default.
+Chinese word list `data/zh-dict.txt` (349,040 entries) — derived from [fxsjy/jieba](https://github.com/fxsjy/jieba)
+(**MIT**, see `data/zh-dict.LICENSE`); curated `data/zh-typos.txt` (112 entries) and `data/en-tech.txt` are
+project-maintained under **MIT**. Frequency lists `data/ru-freq.txt` (30,000 Russian forms) and `data/en-common.txt`
+(5,000 English words) are derived from [FrequencyWords](https://github.com/hermitdave/FrequencyWords) (**CC BY-SA
+4.0**), see `data/README.md` and `CREDITS.md`. `nspell` (MIT); third-party dictionary modules keep their own licenses.
+Ideas for fused phrases/context — from public reviews of [Orthos](https://github.com/xa9e/orthos) (AGPL, no code copied)
+and LanguageTool; see `CREDITS.md` and `docs/DICTIONARIES.md`.
 
 ## OpenCode plugins by sunpole
 
@@ -322,7 +375,7 @@ forms) and `data/en-common.txt` (5,000 English words) are derived from
 | [Model Health](https://github.com/sunpole/opencode-model-health) | Live model health, prices and availability in an OpenCode Desktop side panel |
 | [Go Usage Pin](https://github.com/sunpole/opencode-go-usage-pin) | Pinned OpenCode Go limits (5h / weekly / monthly) with accurate alerts |
 | [AB Lab](https://github.com/sunpole/opencode-ab-lab) | A/B test OpenCode optimization plugins on your real projects |
-| [Prompt Fixer](https://github.com/sunpole/opencode-prompt-fixer) | Proofreads Russian prompts — typos, keyboard layout, spacing, punctuation, AI quick fix — before sending |
+| [Prompt Fixer](https://github.com/sunpole/opencode-prompt-fixer) | Proofreads Russian, English and Chinese prompts — typos, keyboard layout, spacing, punctuation, AI quick fix — before sending |
 
 **Contacts:** GitHub Issues in this repository · Telegram [@SunPole](https://t.me/SunPole) · Maintainer
 [@sunpole](https://github.com/sunpole) · [Plugin standard](docs/PLUGIN_STANDARD.md)

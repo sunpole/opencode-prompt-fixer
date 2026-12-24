@@ -96,7 +96,7 @@
   "common.on": "вкл",
   "common.off": "выкл",
   "panel.title": "Prompt Fixer",
-  "panel.subtitle": "Проверка русского текста в поле ввода: что найдено, что изменено и почему",
+  "panel.subtitle": "Проверка русского, английского и китайского текста в поле ввода: что найдено, что изменено и почему",
   "panel.tabCheck": "Проверка",
   "panel.tabHistory": "История",
   "panel.tabCustom": "Словарь",
@@ -104,7 +104,7 @@
   "panel.tabSettings": "Настройки",
   "panel.footer": "Prompt Fixer · RPC u-prompt-fixer · v{{version}}",
   "panel.stats": "Текст: {{chars}} символов, {{words}} слов",
-  "panel.dictLoaded": "{{ru}} рус. / {{en}} англ.",
+  "panel.dictLoaded": "{{ru}} рус. / {{en}} англ. / {{zh}} кит.",
   "panel.dictLoading": "загружается",
   "panel.serverInfo": "Словарь: {{dict}}",
   "panel.hiddenByLimit": "… и ещё {{hidden}} не показано из-за лимита",
@@ -224,5 +224,9 @@
   "dict.source.project-folder": "папка проекта",
   "dict.source.options": "опции",
   "dict.source.bundled-optional": "встроенный опциональный",
-  "dict.source.module": "модуль"
+  "dict.source.module": "модуль",
+  "rule.enSpelling": "Похоже на опечатку в английском",
+  "rule.zhTypo": "Частая опечатка в китайском",
+  "rule.zhPunctuation": "Китайская пунктуация: нужен полноширинный знак",
+  "rule.zhSpacing": "Лишний пробел в китайском тексте"
 }

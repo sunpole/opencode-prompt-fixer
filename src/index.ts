@@ -221,8 +221,12 @@ export default Plugin.define({
       const dict = await getDict()
       const result = analyze(text, {
         spell: dict.spell,
+        spellEn: dict.spellEn,
         freq: dict.freq,
         commonEn: dict.commonEn,
+        enExtraWords: dict.enTech,
+        zhWords: dict.zhWords,
+        zhTypos: dict.zhTypos,
         extraWords: cleanWords(input && input.extraWords),
         customFixes: cleanFixes(input && input.customFixes),
         checkers: dict.checkers,
@@ -514,8 +518,12 @@ export default Plugin.define({
           const fixes = mergeFixes(optionFixes, project.fixes)
           const analyzeOpts = {
             spell: dict.spell,
+            spellEn: dict.spellEn,
             freq: dict.freq,
             commonEn: dict.commonEn,
+            enExtraWords: dict.enTech,
+            zhWords: dict.zhWords,
+            zhTypos: dict.zhTypos,
             extraWords: project.words,
             customFixes: fixes,
             checkers: dict.checkers,

@@ -24,6 +24,8 @@ import {
   readProjectConfig,
   writeProjectConfig,
   installDictionaryPaths,
+  parseChineseWords,
+  parseChineseTypos,
 } from "../src/dictionary.mjs"
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -35,6 +37,21 @@ test.before(async () => {
 
 function run(text, extra = {}) {
   return analyze(text, { spell: dict.spell, freq: dict.freq, commonEn: dict.commonEn, ...extra })
+}
+function i18nOpts(extra = {}) {
+  return {
+    spell: dict.spell,
+    spellEn: dict.spellEn,
+    freq: dict.freq,
+    commonEn: dict.commonEn,
+    enExtraWords: dict.enTech,
+    zhWords: dict.zhWords,
+    zhTypos: dict.zhTypos,
+    ...extra,
+  }
+}
+function runI18n(text, extra = {}) {
+  return analyze(text, i18nOpts(extra))
 }
 function byRule(res, rule) {
   return res.issues.filter((i) => i.rule === rule)
@@ -496,6 +513,83 @@ test("перепутанные пробелы во фразе: «ка к-то т
   assert.equal(run("что то").issues.length, 0)
   assert.equal(fixAll("исправл ение ошибок"), "исправление ошибок")
   assert.equal(fixAll("прогрмма для компьютера"), "программа для компьютера")
+})
+
+test("английский: словарь dictionary-en, опечатки, повторы, защита кода", () => {
+  const r = runI18n("This is teh best recieve function.")
+  const issues = r.issues.filter((i) => i.rule === "en_spelling")
+  assert.deepEqual(issues.map((i) => i.original), ["teh", "recieve"])
+  assert.deepEqual(issues.map((i) => i.replacement), ["the", "receive"])
+  assert.ok(issues.every((i) => i.kind === "typo" && i.ambiguous === false && i.candidates.length >= 1))
+  assert.equal(applyIssues("This is teh best recieve function.", r.issues).text, "This is the best receive function.")
+  // уверенная правка реально применяется при отправке (autoFix)
+  const sent = fixPromptForSend("This is teh best recieve function.", (t, extra) => analyze(t, i18nOpts(extra)), { autoFix: true })
+  assert.equal(sent.text, "This is the best receive function.")
+  assert.equal(sent.applied, 2)
+  // повтор английского слова
+  const rep = runI18n("Please check the the code.")
+  assert.equal(rep.issues.length, 1)
+  assert.equal(rep.issues[0].rule, "repeated_word")
+  assert.equal(rep.issues[0].original, "the the")
+  assert.equal(rep.issues[0].replacement, "the")
+  assert.equal(rep.issues[0].ambiguous, false)
+  // техническая лексика, идентификаторы и код не считаются опечатками
+  const clean = [
+    "OpenCode uses npm and TypeScript; opencode.jsonc, myVariable, fooBar(), console.log, snake_case_name, --verbose work fine.",
+    "Don't worry, it's user's code (isn't it?).",
+    "Read https://example.com/teh and check `recieve` and ```js\nconst teh = 1\n```",
+    "const x = fooBar(1); // code comment",
+  ]
+  for (const s of clean) assert.equal(runI18n(s).issues.length, 0, s + " => " + JSON.stringify(runI18n(s).issues))
+  // словарь: техническое слово и обычные английские слова валидны, опечатка — нет
+  assert.ok(dict.spellEn && dict.spellEn.correct("the") && !dict.spellEn.correct("teh"))
+  assert.ok(dict.enTech.has("opencode") && dict.enTech.has("const"))
+  assert.ok(dict.meta.enDictWords > 40000 && dict.meta.enDictionary.startsWith("dictionary-en@"))
+})
+
+test("китайский: словарь jieba, опечатки, пунктуация, пробелы, повторы и код", () => {
+  assert.ok(dict.zhWords.size > 300000, "словарь jieba загружен: " + dict.zhWords.size)
+  assert.ok(dict.zhTypos.size >= 100)
+  assert.equal(dict.meta.zhWords, dict.zhWords.size)
+  assert.equal(dict.meta.zhDictionary, "jieba-dict (MIT)")
+  assert.equal(parseChineseWords(["你好 100", "# c", "abc 5"]).get("你好"), 100)
+  assert.equal(parseChineseTypos(["因该 => 应该", "# x", "bad"]).get("因该"), "应该")
+  // курируемая опечатка
+  const t = runI18n("因该")
+  assert.equal(t.issues.length, 1)
+  assert.equal(t.issues[0].rule, "zh_typo")
+  assert.equal(t.issues[0].kind, "typo")
+  assert.equal(t.issues[0].original, "因该")
+  assert.equal(t.issues[0].replacement, "应该")
+  assert.equal(t.issues[0].ambiguous, false)
+  assert.equal(applyIssues("因该", t.issues).text, "应该")
+  assert.equal(runI18n("时侯到了").issues.find((i) => i.rule === "zh_typo").replacement, "时候")
+  // полуширинная пунктуация рядом с иероглифами -> полноширинная
+  const p = runI18n("你好,世界")
+  assert.equal(p.issues.length, 1)
+  assert.equal(p.issues[0].rule, "zh_punctuation")
+  assert.equal(p.issues[0].kind, "punct")
+  assert.equal(p.issues[0].replacement, "，")
+  assert.equal(p.issues[0].ambiguous, true)
+  assert.equal(applyIssues("你好,世界", p.issues, { includeAmbiguous: true }).text, "你好，世界")
+  // пробелы между иероглифами и вокруг полноширинной пунктуации
+  const sp = runI18n("你好 ， 世界")
+  assert.ok(sp.issues.every((i) => i.rule === "zh_spacing"))
+  assert.equal(applyIssues("你好 ， 世界", sp.issues, { includeAmbiguous: true }).text, "你好，世界")
+  // словарь jieba: разорванное пробелом слово и повтор слова
+  const join = runI18n("我 们")
+  const joinIssue = join.issues.find((i) => i.rule === "word_join")
+  assert.ok(joinIssue, JSON.stringify(join.issues))
+  assert.equal(joinIssue.replacement, "我们")
+  assert.equal(joinIssue.kind, "join")
+  const rep = runI18n("这个这个")
+  assert.equal(rep.issues.length, 1)
+  assert.equal(rep.issues[0].rule, "repeated_word")
+  assert.equal(rep.issues[0].replacement, "这个")
+  assert.equal(rep.issues[0].ambiguous, true)
+  // код/бэктики не трогаем
+  assert.equal(runI18n("`因该` 和 ```我门```").issues.length, 0)
+  assert.equal(runI18n("中文English混合 без ошибок").issues.length, 0)
 })
 
 test("fixPromptForSend: автоисправление за проходы, спорные по флагу, остаток для блокировки", () => {

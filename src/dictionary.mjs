@@ -54,6 +54,41 @@ export function parseWordLines(lines) {
   return set
 }
 
+/** Китайский частотный словарь «слово частота» -> Map(слово -> частота). Строки с # пропускаются. */
+export function parseChineseWords(lines) {
+  const map = new Map()
+  for (const raw of lines) {
+    const line = String(raw || "").trim()
+    if (!line || line.startsWith("#")) continue
+    const sp = line.lastIndexOf(" ")
+    const word = (sp > 0 ? line.slice(0, sp) : line).trim()
+    const count = Number(sp > 0 ? line.slice(sp + 1) : 0)
+    if (!word || word.length > 24 || !/[\u3400-\u9fff]/.test(word)) continue
+    if (!Number.isFinite(count) || count <= 0) continue
+    const prev = map.get(word) || 0
+    if (count > prev) map.set(word, count)
+    if (map.size >= 500000) break
+  }
+  return map
+}
+
+/** Словарь частых китайских опечаток «неверно => верно» -> Map. */
+export function parseChineseTypos(lines) {
+  const map = new Map()
+  for (const raw of lines) {
+    const line = String(raw || "").trim()
+    if (!line || line.startsWith("#")) continue
+    const idx = line.indexOf("=>")
+    if (idx <= 0) continue
+    const wrong = line.slice(0, idx).trim()
+    const right = line.slice(idx + 2).trim()
+    if (!wrong || !right || wrong.length > 24 || right.length > 24 || wrong === right) continue
+    if (!/[\u3400-\u9fff]/.test(wrong) || !/[\u3400-\u9fff]/.test(right)) continue
+    if (!map.has(wrong)) map.set(wrong, right)
+  }
+  return map
+}
+
 function normalizeWord(word) {
   const w = String(word == null ? "" : word).trim().toLowerCase()
   if (!w || w.length > 64) return ""
@@ -718,14 +753,33 @@ export async function loadDictionary(options = {}, projectDir = "") {
   })
   if (cached && cachedKey === key) return cached
 
-  const [{ default: nspell }, ruLines, enLines] = await Promise.all([
+  const [{ default: nspell }, ruLines, enLines, zhLines, zhTypoLines, enTechLines, enDictionaryModule] = await Promise.all([
     import("nspell"),
     readLines("ru-freq.txt"),
     readLines("en-common.txt"),
+    readLines("zh-dict.txt"),
+    readLines("zh-typos.txt"),
+    readLines("en-tech.txt"),
+    import("dictionary-en").catch(() => null),
   ])
   const base = await getBaseDictionary(nspell)
   const freq = parseFrequencyLines(ruLines)
   const commonEn = parseWordLines(enLines)
+  const enTech = parseWordLines(enTechLines)
+  const zhWords = parseChineseWords(zhLines)
+  const zhTypos = parseChineseTypos(zhTypoLines)
+  let spellEn = null
+  let enDictEntries = 0
+  try {
+    const enPack = enDictionaryModule ? enDictionaryModule.default || enDictionaryModule : null
+    if (enPack && enPack.aff && enPack.dic) {
+      const pair = normalizeHunspellPair(enPack.aff, enPack.dic)
+      spellEn = nspell(pair)
+      enDictEntries = parseDicCount(pair.dic)
+    }
+  } catch {
+    spellEn = null
+  }
   // Встроенная современная техническая лексика: правильные слова и умеренный частотный бонус
   // (чтобы «нейросет» → «нейросеть», «колбэк» и т. п. не считались ошибками).
   for (const w of DEFAULT_WORDS) {
@@ -803,8 +857,12 @@ export async function loadDictionary(options = {}, projectDir = "") {
   cached = {
     spell,
     baseSpell: base.spell,
+    spellEn,
     freq,
     commonEn,
+    enTech,
+    zhWords,
+    zhTypos,
     checkers,
     meta: {
       dictionary: base.id,
@@ -813,6 +871,12 @@ export async function loadDictionary(options = {}, projectDir = "") {
       ruLemmas: base.entries,
       freqWords: freq.size,
       enWords: commonEn.size,
+      enDictWords: enDictEntries,
+      enTechWords: enTech.size,
+      zhWords: zhWords.size,
+      zhTypos: zhTypos.size,
+      enDictionary: spellEn ? "dictionary-en@4.0.0" : "",
+      zhDictionary: zhWords.size ? "jieba-dict (MIT)" : "",
       ruForms: wordSet.size,
       modules,
       moduleErrors,

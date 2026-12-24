@@ -29,7 +29,7 @@ if [ ! -f "$ROOT/package.json" ] || [ ! -f "$ROOT/src/index.ts" ]; then
     echo "package.json / src/index.ts were not found next to this script. Run the script from a repository checkout." >&2
     exit 1
 fi
-for dep in nspell dictionary-ru is-buffer; do
+for dep in nspell dictionary-ru dictionary-en is-buffer; do
     if [ ! -d "$ROOT/node_modules/$dep" ]; then
         echo "node_modules/$dep not found. Run 'npm install' in the repository first (dependencies are needed at runtime)." >&2
         exit 1
@@ -44,7 +44,7 @@ done
 for extra in package.json README.md CHANGELOG.md LICENSE CREDITS.md; do
     if [ -f "$ROOT/$extra" ]; then cp "$ROOT/$extra" "$DEST/$extra"; fi
 done
-for dep in nspell dictionary-ru is-buffer; do
+for dep in nspell dictionary-ru dictionary-en is-buffer; do
     cp -R "$ROOT/node_modules/$dep" "$DEST/node_modules/$dep"
 done
 

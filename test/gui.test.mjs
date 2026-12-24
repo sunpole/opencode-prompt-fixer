@@ -84,6 +84,12 @@ function createHarness() {
     ruWords: 575484,
     ruLemmas: 575484,
     enWords: 5000,
+    enDictWords: 49568,
+    enTechWords: 332,
+    zhWords: 349040,
+    zhTypos: 112,
+    enDictionary: "dictionary-en@4.0.0",
+    zhDictionary: "jieba-dict (MIT)",
     freqWords: 30152,
     modules: dictModules.slice(),
     moduleErrors: [],
@@ -168,8 +174,12 @@ function createHarness() {
             if (method === "analyze") {
               const res = analyze(input.text, {
                 spell: dict.spell,
+                spellEn: dict.spellEn,
                 freq: dict.freq,
                 commonEn: dict.commonEn,
+                enExtraWords: dict.enTech,
+                zhWords: dict.zhWords,
+                zhTypos: dict.zhTypos,
                 extraWords: input.extraWords || [],
                 customFixes: input.customFixes || [],
                 maxIssues: input.maxIssues || 40,
@@ -1360,6 +1370,12 @@ test("GUI: локали EN и ZH и полнота ключей ru/en/zh", async
     const custom = hz.panelTab("custom")
     assert.ok(hz.textOf(custom).includes("随插件附带"), hz.textOf(custom))
     assert.ok(hz.textOf(custom).includes("Hunspell 词典"), hz.textOf(custom))
+    // китайская опечатка из словаря видна в ZH-интерфейсе с локализованным правилом
+    hz.typeText("因该")
+    tree = await hz.settle(45)
+    assert.ok(hz.textOf(tree).includes("发现错误：1"), hz.textOf(tree))
+    const zhCheck = hz.panelTab("check")
+    assert.ok(hz.textOf(zhCheck).includes("常见中文错别字"), hz.textOf(zhCheck))
   } finally {
     hz.restore()
   }
@@ -1390,6 +1406,7 @@ test("GUI: локали EN и ZH и полнота ключей ru/en/zh", async
     "rule.spelling", "rule.brand", "rule.custom", "rule.tsya", "rule.commaBefore", "rule.commaBut",
     "rule.intro", "rule.spaceBefore", "rule.spaceAfter", "rule.sentencePeriod", "rule.wordSplit", "rule.wordJoin",
     "rule.repeatedWord", "rule.layout", "rule.external", "rule.fusedPhrase", "rule.phraseSpacing",
+    "rule.enSpelling", "rule.zhTypo", "rule.zhPunctuation", "rule.zhSpacing",
   ]) {
     assert.ok(ru[dyn] && en[dyn] && zh[dyn], dyn)
   }

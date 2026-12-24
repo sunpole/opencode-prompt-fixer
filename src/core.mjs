@@ -13,7 +13,7 @@
 //   start/end — смещения в UTF-16 кодовых единицах исходного текста (оригинал = text.slice(start, end)).
 //   Для вставки original === "".
 
-export const VERSION = "0.7.0"
+export const VERSION = "0.8.0"
 export const MAX_TEXT = 20000
 export const DEFAULT_MAX_ISSUES = 60
 
@@ -21,6 +21,16 @@ const CYR = /[А-Яа-яЁё]/
 const LAT = /[A-Za-z]/
 const CYR_WORD = /^[А-Яа-яЁё]+$/
 const LAT_WORD = /^[A-Za-z]+$/
+const HAN = /[\u3400-\u9fff\uf900-\ufaff]/
+const HAN_CHAR = /^[\u3400-\u9fff\uf900-\ufaff]$/
+
+const EN_FUNC_WORDS = new Set([
+  "a", "an", "the", "and", "or", "but", "to", "of", "in", "on", "at", "for", "is", "are", "was", "were", "be",
+  "been", "it", "this", "that", "i", "you", "we", "they", "he", "she", "my", "your", "our", "their", "with", "from",
+  "as", "by", "not", "no", "so", "if", "do", "does", "did", "have", "has", "had", "will", "would", "can", "could",
+])
+
+const ZH_REPEAT_FUNC = new Set(["的", "了", "是", "在", "我", "你", "他", "她", "它", "们", "这", "那", "有", "和", "就", "也", "都", "很", "不"])
 
 // Частые заимствованные технические слова, которые не считаются опечатками.
 // Названия продуктов/брендов («опенкод», «виндовс», «нпм» и т. п.) сюда не входят: для них ниже есть подсказки
@@ -528,6 +538,11 @@ const PROTECTED_PATTERNS = [
   /(?<![\wА-Яа-яЁё])\/[\w-]+/g,
   /[\w.+-]+@[\w-]+\.[\w.-]+/g,
   /\b[\w-]+\.(?:md|txt|json|jsonc|js|mjs|cjs|ts|tsx|jsx|py|html|css|yml|yaml|toml|exe|sh|ps1|bat|cmd|log|zip|png|jpg|jpeg|gif|webp|pdf|db|sqlite|lock|env|xml|svg)\b/gi,
+  // Код без разметки: CLI-флаги, составные идентификаторы, вызовы функций, snake_case.
+  /(?<![A-Za-z0-9_])--?[A-Za-z][A-Za-z0-9_-]*(?:=\S+)?/g,
+  /\b[A-Za-z_$][A-Za-z0-9_$]*\.[A-Za-z_$][A-Za-z0-9_$]*\b/g,
+  /\b[A-Za-z_$][A-Za-z0-9_$]*\([^)\n]*\)/g,
+  /\b[A-Za-z][A-Za-z0-9]*_[A-Za-z0-9_]+\b/g,
 ]
 
 /** Маска защищённых областей: 1 — код, ссылки, пути, @упоминания, слэш-команды, имена файлов. */
@@ -830,9 +845,9 @@ function addPunctuationIssues(text, mask, alphaWords, push) {
       })
     }
   }
-  // 2б. Точка без пробела между русскими словами: «ошибок.то есть» -> «ошибок. То есть».
+  // 2б. Точка без пробела между словами: «ошибок.то есть» -> «ошибок. То есть»; «world.this» -> «world. This».
   {
-    const re = /([А-Яа-яЁё]{3,})\.([А-Яа-яЁё]{2,})/g
+    const re = /([A-Za-zА-Яа-яЁё]{3,})\.([A-Za-zА-Яа-яЁё]{2,})/g
     let m
     while ((m = re.exec(text))) {
       const dot = m.index + m[1].length
@@ -1068,12 +1083,316 @@ function phraseTokenGood(spell, extra, token, freq) {
   return isKnownWord(spell, extra, lower)
 }
 
+// ---------------------------------------------------------------- английский и китайский
+
+function isEnglishCorrect(spellEn, extraEn, commonEn, lower) {
+  if (commonEn && typeof commonEn.has === "function" && commonEn.has(lower)) return true
+  if (extraEn && typeof extraEn.has === "function" && extraEn.has(lower)) return true
+  if (spellEn && typeof spellEn.correct === "function") {
+    try {
+      if (spellEn.correct(lower)) return true
+    } catch {
+      /* ignore */
+    }
+  }
+  return false
+}
+
+function plainEditCost(a, b) {
+  const s = String(a).toLowerCase()
+  const t = String(b).toLowerCase()
+  const n = s.length
+  const m = t.length
+  if (!n) return m
+  if (!m) return n
+  const dp = Array.from({ length: n + 1 }, () => new Array(m + 1).fill(0))
+  for (let i = 0; i <= n; i++) dp[i][0] = i
+  for (let j = 0; j <= m; j++) dp[0][j] = j
+  for (let i = 1; i <= n; i++) {
+    for (let j = 1; j <= m; j++) {
+      const sub = s[i - 1] === t[j - 1] ? 0 : 1
+      let best = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + sub)
+      if (i > 1 && j > 1 && s[i - 1] === t[j - 2] && s[i - 2] === t[j - 1]) {
+        best = Math.min(best, dp[i - 2][j - 2] + 0.7)
+      }
+      dp[i][j] = best
+    }
+  }
+  return dp[n][m]
+}
+
+function computeEnglishCandidates(spellEn, lower, commonEn) {
+  if (!spellEn || lower.length < 3 || lower.length > 24) return []
+  const raw = []
+  const seen = new Set()
+  if (lower.length <= 12) {
+    for (const c of oneEdit(lower)) {
+      if (seen.has(c)) continue
+      let ok = false
+      try {
+        ok = spellEn.correct(c)
+      } catch {
+        ok = false
+      }
+      if (!ok && commonEn && commonEn.has(c)) ok = true
+      if (!ok) continue
+      seen.add(c)
+      raw.push({ value: c, base: 0.08, dist: plainEditCost(lower, c) })
+    }
+  }
+  try {
+    const sug = typeof spellEn.suggest === "function" ? spellEn.suggest(lower) || [] : []
+    for (let i = 0; i < Math.min(sug.length, 16); i++) {
+      const c = String(sug[i] || "").toLowerCase()
+      if (!c || c === lower || /\s/.test(c) || seen.has(c)) continue
+      seen.add(c)
+      raw.push({ value: c, base: 0.04 + i * 0.01, dist: plainEditCost(lower, c) })
+    }
+  } catch {
+    /* ignore */
+  }
+  const ranked = new Map()
+  for (let idx = 0; idx < raw.length; idx++) {
+    const r = raw[idx]
+    const low = r.value.toLowerCase()
+    const commonBonus = commonEn && commonEn.has(low) ? -0.5 : 0
+    const orderBonus = Math.min(0.12, idx * 0.015)
+    const score = r.dist + r.base + commonBonus - orderBonus
+    const prev = ranked.get(low)
+    if (!prev || score < prev.score) ranked.set(low, { value: r.value, dist: r.dist, score })
+  }
+  return [...ranked.values()].sort((a, b) => a.score - b.score).slice(0, 8)
+}
+
+/** Сегментация китайского фрагмента по частотному словарю (максимум частотных слов). */
+function segmentChinese(run, zhWords) {
+  const n = run.length
+  const best = new Array(n + 1).fill(-Infinity)
+  const prev = new Array(n + 1).fill(-1)
+  const picked = new Array(n + 1).fill("")
+  const freqs = new Array(n + 1).fill(0)
+  best[0] = 0
+  const maxLen = 12
+  for (let i = 0; i < n; i++) {
+    if (!Number.isFinite(best[i])) continue
+    const up = Math.min(maxLen, n - i)
+    for (let len = 1; len <= up; len++) {
+      const w = run.slice(i, i + len)
+      const f = zhWords ? Number(zhWords.get(w)) || 0 : 0
+      if (len > 1 && !f) continue
+      const score = len === 1 ? 0.05 + (f ? Math.log10(1 + f) * 0.01 : 0) : 10 + Math.log10(1 + f) - len * 0.01
+      const at = i + len
+      const cand = best[i] + score
+      if (cand > best[at]) {
+        best[at] = cand
+        prev[at] = i
+        picked[at] = w
+        freqs[at] = f
+      }
+    }
+  }
+  if (!Number.isFinite(best[n])) return []
+  const out = []
+  let pos = n
+  while (pos > 0) {
+    const w = picked[pos]
+    const p = prev[pos]
+    if (!w || p < 0) return []
+    out.unshift({ word: w, start: p, end: pos, freq: freqs[pos] || 0 })
+    pos = p
+  }
+  return out
+}
+
+const ZH_PUNCT = new Map([
+  [",", "，"],
+  [".", "。"],
+  [";", "；"],
+  [":", "："],
+  ["?", "？"],
+  ["!", "！"],
+])
+
+function addChineseIssues(text, mask, push, options) {
+  const zhWords = options.zhWords instanceof Map ? options.zhWords : null
+  const zhTypos = options.zhTypos instanceof Map ? options.zhTypos : null
+  if (!zhWords && !zhTypos) return
+
+  // 1. Курируемый словарь частых китайских опечаток (длинные сочетания первыми).
+  if (zhTypos && zhTypos.size) {
+    const entries = [...zhTypos.entries()].sort((a, b) => b[0].length - a[0].length)
+    for (const [wrong, right] of entries) {
+      let from = 0
+      while (from < text.length) {
+        const idx = text.indexOf(wrong, from)
+        if (idx < 0) break
+        from = idx + Math.max(1, wrong.length)
+        if (isMasked(mask, idx, idx + wrong.length)) continue
+        push({
+          kind: "typo",
+          rule: "zh_typo",
+          start: idx,
+          end: idx + wrong.length,
+          original: wrong,
+          replacement: right,
+          candidates: [{ value: right }],
+          ambiguous: false,
+          note: "zh_typo",
+        })
+      }
+    }
+  }
+
+  // 2. Китайская пунктуация: полуширинные , . ; : ? ! рядом с иероглифами -> полноширинные.
+  {
+    const re = /[,.;:!?]/g
+    let m
+    while ((m = re.exec(text))) {
+      const idx = m.index
+      if (mask[idx]) continue
+      if (m[0] === "." && (text[idx - 1] === "." || text[idx + 1] === ".")) continue
+      let li = idx - 1
+      while (li >= 0 && (text[li] === " " || text[li] === "\t")) li--
+      let ri = idx + 1
+      while (ri < text.length && (text[ri] === " " || text[ri] === "\t")) ri++
+      const lch = li >= 0 ? text[li] : ""
+      const rch = ri < text.length ? text[ri] : ""
+      const prevHan = HAN.test(lch)
+      const nextHan = HAN.test(rch)
+      if (!prevHan && !(nextHan && !/[A-Za-zА-Яа-яЁё0-9]/.test(lch))) continue
+      if (/\d/.test(lch) || /\d/.test(rch)) continue
+      const start = li + 1 < idx ? li + 1 : idx
+      const end = idx + 1 < ri ? ri : idx + 1
+      if (isMasked(mask, start, end)) continue
+      const replacement = ZH_PUNCT.get(m[0])
+      push({
+        kind: "punct",
+        rule: "zh_punctuation",
+        start,
+        end,
+        original: text.slice(start, end),
+        replacement,
+        candidates: [{ value: replacement }],
+        ambiguous: true,
+        note: m[0],
+      })
+    }
+  }
+  // 3. Лишние пробелы между иероглифами и вокруг полноширинной пунктуации.
+  {
+    const patterns = [
+      /(?<=[\u3400-\u9fff\uf900-\ufaff])[ \t]+(?=[\u3400-\u9fff\uf900-\ufaff])/g,
+      /(?<=[\u3400-\u9fff\uf900-\ufaff])[ \t]+(?=[，。；：！？、])/g,
+      /([，。；：！？、])[ \t]+(?=[\u3400-\u9fff\uf900-\ufaff])/g,
+    ]
+    for (const re of patterns) {
+      let m
+      while ((m = re.exec(text))) {
+        const start = m.index
+        const end = start + m[0].length
+        if (isMasked(mask, start, end)) continue
+        const replacement = m[1] ? m[1] : ""
+        push({
+          kind: "space",
+          rule: "zh_spacing",
+          start: m[1] ? start : start,
+          end: m[1] ? end : end,
+          original: m[0],
+          replacement,
+          candidates: [{ value: replacement }],
+          ambiguous: true,
+        })
+      }
+    }
+  }
+
+  if (!zhWords || !zhWords.size) return
+
+  // 4. Слова по словарю: повторы слов, разорванные пробелом слова, границы иероглифов.
+  const runRe = /[\u3400-\u9fff\uf900-\ufaff]+/g
+  let rm
+  while ((rm = runRe.exec(text))) {
+    const runStart = rm.index
+    const run = rm[0]
+    if (isMasked(mask, runStart, runStart + run.length)) continue
+    const tokens = segmentChinese(run, zhWords)
+    for (let i = 0; i + 1 < tokens.length; i++) {
+      const a = tokens[i]
+      const b = tokens[i + 1]
+      if (a.word !== b.word) continue
+      if (a.freq < 500) continue
+      if (a.word.length < 2 && !ZH_REPEAT_FUNC.has(a.word)) continue
+      push({
+        kind: "repeat",
+        rule: "repeated_word",
+        start: runStart + a.start,
+        end: runStart + b.end,
+        original: run.slice(a.start, b.end),
+        replacement: a.word,
+        candidates: [{ value: a.word }],
+        ambiguous: true,
+      })
+    }
+  }
+
+  // 5. Слово, разорванное пробелом: «我 们» -> «我们», «已 经» -> «已经».
+  {
+    const gapRe = /([\u3400-\u9fff\uf900-\ufaff]+)([ \t]+)(?=([\u3400-\u9fff\uf900-\ufaff]+))/g
+    let gm
+    while ((gm = gapRe.exec(text))) {
+      const left = gm[1]
+      const right = gm[3] || ""
+      const leftStart = gm.index
+      const rightStart = gm.index + left.length + gm[2].length
+      if (isMasked(mask, leftStart, rightStart + Math.min(3, right.length))) continue
+      let best = null
+      for (let aLen = Math.min(3, left.length); aLen >= 1 && !best; aLen--) {
+        for (let bLen = Math.min(3, right.length); bLen >= 1; bLen--) {
+          if (aLen + bLen < 2 || aLen + bLen > 6) continue
+          const candidate = left.slice(left.length - aLen) + right.slice(0, bLen)
+          const f = Number(zhWords.get(candidate)) || 0
+          if (f < 800) continue
+          if (aLen > 1 && bLen > 1 && f < 3000) continue
+          best = {
+            start: leftStart + left.length - aLen,
+            end: rightStart + bLen,
+            value: candidate,
+            freq: f,
+          }
+          break
+        }
+      }
+      if (!best) continue
+      push({
+        kind: "join",
+        rule: "word_join",
+        start: best.start,
+        end: best.end,
+        original: text.slice(best.start, best.end),
+        replacement: best.value,
+        candidates: [{ value: best.value }],
+        ambiguous: true,
+      })
+    }
+  }
+}
+
 export function analyze(text, options = {}) {
   const source = typeof text === "string" ? text : ""
   const clipped = source.length > MAX_TEXT ? source.slice(0, MAX_TEXT) : source
   const spell = options.spell || null
   const freq = options.freq || null
   const commonEn = options.commonEn || null
+  const spellEn = options.spellEn || null
+  const enExtra = new Set()
+  if (options.enExtraWords && typeof options.enExtraWords[Symbol.iterator] === "function") {
+    for (const w of options.enExtraWords) {
+      const s = String(w == null ? "" : w).trim().toLowerCase()
+      if (s) enExtra.add(s)
+    }
+  }
+  const zhWords = options.zhWords instanceof Map ? options.zhWords : null
+  const zhTypos = options.zhTypos instanceof Map ? options.zhTypos : null
   const maxIssues = Math.max(1, Math.min(200, Number.isFinite(Number(options.maxIssues)) ? Math.floor(Number(options.maxIssues)) : DEFAULT_MAX_ISSUES))
   const extra = new Set()
   for (const w of DEFAULT_WORDS) extra.add(w)
@@ -1083,6 +1402,7 @@ export function analyze(text, options = {}) {
       if (s) extra.add(s)
     }
   }
+  for (const w of extra) if (LAT_WORD.test(w)) enExtra.add(w)
   // Пользовательские замены: [{ from, to }] (слово целиком, без пробелов в from).
   const custom = new Map()
   if (Array.isArray(options.customFixes)) {
@@ -1261,7 +1581,14 @@ export function analyze(text, options = {}) {
     }
     if (hasLat) {
       if (raw.length < 3 || raw.length > 24) continue
-      if (raw === raw.toUpperCase() && raw.length <= 5) continue
+      if (/[a-z][A-Z]/.test(raw)) continue // camelCase/PascalCase идентификаторы
+      const prevCh = w.start > 0 ? clipped[w.start - 1] : ""
+      const nextCh = w.end < clipped.length ? clipped[w.end] : ""
+      const contraction =
+        ((prevCh === "'" || prevCh === "’") && /[A-Za-z]/.test(clipped[w.start - 2] || "")) ||
+        ((nextCh === "'" || nextCh === "’") && /[A-Za-z]/.test(clipped[w.end + 1] || ""))
+      if (contraction) continue // don't, user's, John's
+      if (raw === raw.toUpperCase() && raw.length <= 5) continue // аббревиатуры (API, JSON…)
       if (commonEn && commonEn.has(w.lower)) continue
       // Английская раскладка вместо русской: «ghbdtn» -> «привет».
       const ru = enToRu(w.lower)
@@ -1277,7 +1604,25 @@ export function analyze(text, options = {}) {
           candidates: [{ value }],
           ambiguous: false,
         })
+        continue
       }
+      if (raw === raw.toUpperCase()) continue // длинные аббревиатуры/код
+      if (!spellEn || isEnglishCorrect(spellEn, enExtra, commonEn, w.lower)) continue
+      const rankedEn = computeEnglishCandidates(spellEn, w.lower, commonEn)
+      if (!rankedEn.length) continue
+      const enCandidates = rankedEn.slice(0, 8).map((c) => ({ value: applyCase(raw, c.value), score: round2(c.score) }))
+      const enSecond = rankedEn[1]
+      const enAmbiguous = (!!enSecond && enSecond.score - rankedEn[0].score < 0.3) || rankedEn[0].dist > 1.2
+      push({
+        kind: "typo",
+        rule: "en_spelling",
+        start: w.start,
+        end: w.end,
+        original: raw,
+        replacement: enCandidates[0].value,
+        candidates: enCandidates,
+        ambiguous: enAmbiguous,
+      })
     }
   }
 
@@ -1347,12 +1692,14 @@ export function analyze(text, options = {}) {
     const b = tokens[i + 1]
     if (customTokens.has(a.start) || customTokens.has(b.start)) continue
     if (b.start - a.end !== 1 || clipped[a.end] !== " ") continue
-    if (!CYR.test(a.text) || !CYR.test(b.text)) continue
+    if (!CYR.test(a.text) && !LAT.test(a.text)) continue
+    if (!CYR.test(b.text) && !LAT.test(b.text)) continue
     if (a.text.length < 2 || b.text.length < 2) continue
 
-    // Повтор слова: «это это».
+    // Повтор слова: «это это», «the the».
     if (a.lower === b.lower && a.lower.length >= 2 && !mask[a.start]) {
       const value = a.text
+      const isFunc = FUNC_WORDS.has(a.lower) || EN_FUNC_WORDS.has(a.lower)
       push({
         kind: "repeat",
         rule: "repeated_word",
@@ -1361,7 +1708,7 @@ export function analyze(text, options = {}) {
         original: clipped.slice(a.start, b.end),
         replacement: value,
         candidates: [{ value }],
-        ambiguous: EMPHASIS_WORDS.has(a.lower) || !FUNC_WORDS.has(a.lower),
+        ambiguous: EMPHASIS_WORDS.has(a.lower) || !isFunc,
       })
       continue
     }
@@ -1501,6 +1848,9 @@ export function analyze(text, options = {}) {
       }
     }
   }
+
+  // 3в. Китайский текст: пунктуация, пробелы, словарь jieba (повторы/разорванные слова) и частые опечатки.
+  addChineseIssues(clipped, mask, push, { zhWords, zhTypos })
 
   // 3б. Внешние проверки (плагины проверки словарей/правил): check(text) -> issue[].
   if (Array.isArray(options.checkers)) {
@@ -1657,6 +2007,10 @@ export function fixPromptForSend(text, analyzeFn, options = {}) {
 
 export const RULES = Object.freeze({
   spelling: "spelling",
+  en_spelling: "en_spelling",
+  zh_typo: "zh_typo",
+  zh_punctuation: "zh_punctuation",
+  zh_spacing: "zh_spacing",
   word_split: "word_split",
   word_join: "word_join",
   en_layout: "en_layout",

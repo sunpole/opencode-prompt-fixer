@@ -1312,7 +1312,7 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function explainIssue(it) {
     const w = it && it.note ? String(it.note) : "";
-    if (it && it.kind === "external") return I18n.T("rule.external", { note: w || String(it.rule || "check") });
+    if (it && it.kind === "external") return I18n.T("rule.external", { note: w || String(it.rule || "") || I18n.T("kind.external") });
     switch (it && it.rule) {
       case "comma_before_conjunction":
         return I18n.T("rule.commaBefore", { word: w });
@@ -1347,6 +1347,14 @@ module.exports = plugin.defineWindow((ctx) => {
         return I18n.T("rule.fusedPhrase");
       case "phrase_spacing":
         return I18n.T("rule.phraseSpacing");
+      case "en_spelling":
+        return I18n.T("rule.enSpelling");
+      case "zh_typo":
+        return I18n.T("rule.zhTypo");
+      case "zh_punctuation":
+        return I18n.T("rule.zhPunctuation");
+      case "zh_spacing":
+        return I18n.T("rule.zhSpacing");
       default:
         return I18n.T("rule.spelling");
     }
@@ -1925,7 +1933,11 @@ module.exports = plugin.defineWindow((ctx) => {
     if (info) {
       const dict = info.dictionary && typeof info.dictionary === "object" ? info.dictionary : null;
       const dictText = info.dictionaryLoaded
-        ? I18n.T("panel.dictLoaded", { ru: dict && dict.ruWords ? dict.ruWords : "?", en: dict && dict.enWords ? dict.enWords : "?" })
+        ? I18n.T("panel.dictLoaded", {
+            ru: dict && dict.ruWords ? dict.ruWords : "?",
+            en: dict ? (dict.enDictWords || dict.enWords || "?") : "?",
+            zh: dict && dict.zhWords ? dict.zhWords : "?",
+          })
         : I18n.T("panel.dictLoading");
       kids.push(ui.text(I18n.T("panel.serverInfo", { dict: dictText }), { key: "pfp:info", size: 11, color: "text-weak", wrap: true }));
       const mods = dict && Array.isArray(dict.modules) ? dict.modules.filter((m) => m && m.loaded) : [];

@@ -22,8 +22,18 @@ Never include real prompts, private code, API keys, tokens, service passwords, o
 short made-up Russian phrases. The maintainer aims to acknowledge reports within 7 days and to publish a fix and
 advisory once the issue is confirmed.
 
-## Surface (0.7.0)
+## Surface (0.8.0)
 
+- **English/Chinese dictionaries (0.8.0):** English spelling uses npm `dictionary-en@4.0.0` (MIT AND BSD, 49,568
+  Hunspell entries, bundled in `node_modules`; install scripts copy it) plus read-only `data/en-tech.txt` (332 tech
+  words). Chinese uses read-only `data/zh-dict.txt` (349,040 words, MIT from jieba) and `data/zh-typos.txt` (112
+  curated pairs, MIT) loaded in memory; no network, no processes, no `eval`. Code blocks, inline code, identifiers,
+  CLI flags, URLs, paths, e-mails and file names remain masked and untouched. New rules: `en_spelling`, `zh_typo`,
+  `zh_punctuation`, `zh_spacing`; `status.dictionary` additionally reports `enDictWords`, `enTechWords`, `zhWords`,
+  `zhTypos`, `enDictionary`, `zhDictionary`. Prompt text is still never logged or persisted; RPC input limits unchanged.
+- **Subagent roles (0.8.0):** project agents in `.opencode/agents/` are development tooling only (not loaded by the
+  OpenCode plugin at runtime): `project-manager`, `code-developer`, `code-verifier`, `acceptance-reviewer`; strict
+  acceptance >= 8.5/10 with REWORK at 8.4 and below.
 - **New chat draft panel (0.7.0):** `composer.before` renders on the draft route; pressing Panel/AI opens the same panel
   inline in the strip instead of calling `Layout.OpenPanel` (which needs an active session). No new RPC methods or
   network/process capabilities; the same dictionary/AI/history data and privacy limits apply.

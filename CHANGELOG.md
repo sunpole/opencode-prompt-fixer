@@ -2,6 +2,15 @@
 
 All notable changes to `opencode-prompt-fixer` are recorded here.
 
+## 0.8.0 - 2026-12-24
+
+- **English words and code.** New `dictionary-en@4.0.0` Hunspell dictionary (~49.5k entries) plus curated `data/en-tech.txt` software/AI vocabulary checks English prose: typos get `en_spelling` findings with up to 8 suggestions (`teh → the`, `recieve → receive`, confident when clear), English repeated words (`the the → the`) and English spacing/sentence-period rules are handled; identifiers, camelCase/PascalCase/snake_case, CLI flags, dotted calls, function calls, URLs, e-mails, paths and fenced/inline code stay protected. `dictionary-en` is a new runtime dependency; `scripts/install.ps1` / `install.sh` copy it.
+- **Chinese words and code.** New `data/zh-dict.txt` (349,040 Simplified Chinese words with frequencies from jieba, MIT) and `data/zh-typos.txt` (112 curated common Chinese typos, MIT) loaded lazily: `zh_typo` findings (`因该 → 应该`, `时侯 → 时候`, `再接再励 → 再接再厉`), Chinese punctuation normalisation (`你好,世界 → 你好，世界`, `zh_punctuation`, ambiguous), extra spaces between Han characters / around full-width punctuation (`zh_spacing`, ambiguous), repeated Chinese words (`这个这个 → 这个`, `repeated_word`, ambiguous), and space-split Chinese words restored by dictionary (`我 们 → 我们`, `word_join`, ambiguous). Code blocks, inline code and identifiers stay untouched.
+- **Dictionaries in status/UI.** `status.dictionary` now reports `enDictWords`, `enTechWords`, `zhWords`, `zhTypos`, `enDictionary`, `zhDictionary`; the panel dictionary line shows RU/EN/ZH word counts and rule descriptions are localized in English, Russian and Simplified Chinese (`rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`).
+- **Subagent roles and strict acceptance.** Project agents in `.opencode/agents/`: `project-manager` (manager/administrator leading project, edits and subagents), `code-developer` (implementation only), `code-verifier` (read-only verification/tests), `acceptance-reviewer` (independent scoring, accepts only >= 8.5/10; 8.4 and below returns REWORK). All report concisely without fluff; documented in `docs/SUBAGENTS.md` and `AGENTS.md`.
+- **Tests:** `npm test` **59/59 PASS** (36 engine + 23 GUI), `version:check` OK 0.8.0. New tests cover English spelling/code protection/repeats, Chinese typo/punctuation/spacing/dictionary segmentation/repeats/code protection, dictionary metadata and localized ZH rule display.
+- **Release:** GitHub tag/release `v0.8.0` and npm publication `opencode-prompt-fixer@0.8.0` (see `PUBLISHING.md`).
+
 ## 0.7.0 - 2026-12-24
 
 - **New chat: the panel works before the first message.** On the new-session draft the host has no active session id yet, so `Layout.OpenPanel` was a silent no-op until the first message created a session. The `composer.before` strip now embeds the full Prompt Fixer panel inline on the draft route when the user presses Panel or AI (tabs, check results, history, dictionaries, AI, settings, close button); switching tabs, closing and the `open-panel` / `toggle-panel` commands work in a fresh chat too. In an active session the side panel behaves as before.

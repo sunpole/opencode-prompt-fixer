@@ -96,7 +96,7 @@
   "common.on": "enabled",
   "common.off": "disabled",
   "panel.title": "Prompt Fixer",
-  "panel.subtitle": "Russian text check in the composer: what was found, what changed and why",
+  "panel.subtitle": "Russian, English and Chinese text check in the composer: what was found, what changed and why",
   "panel.tabCheck": "Check",
   "panel.tabHistory": "History",
   "panel.tabCustom": "Dictionary",
@@ -104,7 +104,7 @@
   "panel.tabSettings": "Settings",
   "panel.footer": "Prompt Fixer · RPC u-prompt-fixer · v{{version}}",
   "panel.stats": "Text: {{chars}} characters, {{words}} words",
-  "panel.dictLoaded": "{{ru}} RU / {{en}} EN entries",
+  "panel.dictLoaded": "{{ru}} RU / {{en}} EN / {{zh}} ZH entries",
   "panel.dictLoading": "loading…",
   "panel.serverInfo": "Dictionary: {{dict}}",
   "panel.hiddenByLimit": "… and {{hidden}} more not shown due to the limit",
@@ -224,5 +224,9 @@
   "dict.source.project-folder": "project folder",
   "dict.source.options": "options",
   "dict.source.bundled-optional": "bundled optional",
-  "dict.source.module": "module"
+  "dict.source.module": "module",
+  "rule.enSpelling": "Possible English spelling mistake",
+  "rule.zhTypo": "Common Chinese typo",
+  "rule.zhPunctuation": "Chinese punctuation: use the full-width mark",
+  "rule.zhSpacing": "Extra space in Chinese text"
 }
