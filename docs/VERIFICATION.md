@@ -1,9 +1,9 @@
 # Verification record — Prompt Fixer (0.1.0 → 0.8.0)
 
 Date: 2026-12-24. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
-Latest plugin version **0.8.0** — GitHub `main` `0ac2e27`, tag/release `v0.8.0`; npm 0.8.0 NOT published (agent
-`npm publish` returned `E404`; owner needs `npm login --auth-type=web` + `npm publish --access public`), npm `latest` =
-0.6.2. Previous 0.7.0, 0.6.2, 0.6.1, 0.6.0, 0.5.0, 0.4.0.
+Latest plugin version **0.8.0** — GitHub `main` contains feature `0ac2e27` + docs, tag/release `v0.8.0`; npm 0.8.0 NOT
+published (agent `npm publish` returned `E404`; owner needs `npm login --auth-type=web` + `npm publish --access public`),
+npm `latest` = 0.6.2. Previous 0.7.0, 0.6.2, 0.6.1, 0.6.0, 0.5.0, 0.4.0.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
 
@@ -18,7 +18,7 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 | Tarball / install script | PASS | `npm pack --dry-run`: 40 files, 5.3 MB packed / 18.4 MB unpacked (including `data/zh-dict.txt` 349k words, `data/zh-typos.txt`, `data/zh-dict.LICENSE`, `data/en-tech.txt`, `docs/SUBAGENTS.md`); `scripts/install.ps1 -` isolated `XDG_CONFIG_HOME=F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-install-test-080` copies `src/gui/data` and `node_modules/{nspell,dictionary-ru,dictionary-en,is-buffer}`. |
 | Subagent roles | PASS | `.opencode/agents/`: `project-manager`, `code-developer`, `code-verifier`, `acceptance-reviewer`; `docs/SUBAGENTS.md`. Strict acceptance rule documented: accept only >= 8.5/10, 8.4 and below returns REWORK. `code-developer` updated trilingual README/DICTIONARIES; verification and acceptance reports are appended below. |
 | Live Desktop 0.8.0 visual check | UNKNOWN | Not performed in live Desktop window; mock-host tests cover GUI contract. |
-| GitHub release `v0.8.0` | PASS | `main` `0ac2e27`, annotated tag `v0.8.0`, release `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`. |
+| GitHub release `v0.8.0` | PASS | tag target `0ac2e27`, annotated tag `v0.8.0`, release `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`; docs committed on `main` after the tag. |
 | npm publish `0.8.0` | FAIL (auth) | `npm publish --access public` ran `prepublishOnly` tests 59/59 PASS, packed 40 files / 5.3 MB packed / 18.4 MB unpacked, then failed `E404 Not Found` (not authorized; `npm whoami` = E401); `npm view` stays 0.6.2. Owner step: `npm login --auth-type=web` then `npm publish --access public` in the repo folder. |
 
 ## 0.7.0 — new-chat panel, spaced phrases, AI quick fix, undo/redo arrows, EN/RU/ZH UI

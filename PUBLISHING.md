@@ -2,7 +2,8 @@
 
 ## Current state (2026-12-24)
 
-- **0.8.0 (GitHub released; npm pending owner auth):** `main` = `0ac2e27`, annotated tag/release `v0.8.0`
+- **0.8.0 (GitHub released; npm pending owner auth):** `main` contains feature commit `0ac2e27` + docs, annotated
+  tag/release `v0.8.0` (tag target `0ac2e27`)
   (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`). npm `opencode-prompt-fixer@0.8.0` is **NOT
   published**: `npm publish --access public` from the agent shell passed `prepublishOnly` (`npm test` 59/59 PASS) and
   packed 40 files / 5.3 MB packed / 18.4 MB unpacked (shasum `cb111d5059aef7e7a9194124b7237a42335b5202`), then failed

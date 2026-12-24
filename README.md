@@ -15,7 +15,7 @@ dictionary); an AI prompt assistant with a one-click icon-only AI fix button; un
 bar; a panel that works in a new chat before the first message; and a complete interface in English, Russian and
 Simplified Chinese.**
 
-Status: **0.8.0 released on GitHub** — `main` + tag/release `v0.8.0` (commit `0ac2e27`). **npm 0.8.0 is NOT
+Status: **0.8.0 released on GitHub** — `main` (docs after feature `0ac2e27`) + tag/release `v0.8.0` (tag target `0ac2e27`). **npm 0.8.0 is NOT
 published yet:** `npm publish` from the agent shell failed with `E404` because npm auth requires the owner's web login /
 2FA; `latest` remains `opencode-prompt-fixer@0.6.2`. Owner publishes 0.8.0: `npm login --auth-type=web` then
 `npm publish --access public` in this folder (after that `npm view opencode-prompt-fixer version` = 0.8.0). Install from

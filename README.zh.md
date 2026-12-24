@@ -12,7 +12,7 @@ jieba 词表（`data/zh-dict.txt`）、拼写错误、键盘布局、品牌音�
 `ru-extended`）；带一键纯图标 AI 修正按钮的 AI 提示词助手；输入框上方的撤销/重做箭头按钮；在全新聊天中第一条消息
 之前也能打开的面板；以及完整的英语、俄语和简体中文界面。**
 
-状态：**0.8.0 已在 GitHub 发布** — `main` + 标签/发布 `v0.8.0`（提交 `0ac2e27`）。**npm 0.8.0 尚未发布：**
+状态：**0.8.0 已在 GitHub 发布** — `main`（功能提交 `0ac2e27` 之后更新文档）+ 标签/发布 `v0.8.0`（标签指向 `0ac2e27`）。**npm 0.8.0 尚未发布：**
 代理环境中的 `npm publish` 返回 `E404`，需要所有者进行网页登录/2FA；npm `latest` 仍为
 `opencode-prompt-fixer@0.6.2`。所有者发布 0.8.0：先 `npm login --auth-type=web`，再在该文件夹运行
 `npm publish --access public`（之后 `npm view opencode-prompt-fixer version` = 0.8.0）。目前从 GitHub 安装：
