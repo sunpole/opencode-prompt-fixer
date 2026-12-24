@@ -1,7 +1,19 @@
 # Publication checklist — Prompt Fixer
 
-## Current state (2026-12-23)
+## Current state (2026-12-24)
 
+- **0.7.0 in GitHub repository:** `main` = `c6e9ae0` (+ docs), annotated tag/release `v0.7.0`
+  (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.7.0`); **npm 0.7.0 NOT published** — npm
+  `latest` remains `opencode-prompt-fixer@0.6.2`; the owner publishes 0.7.0 with browser 2FA:
+  `cd opencode-prompt-fixer && npm publish --access public` (35 files, 3.5 MB packed / 14.1 MB unpacked).
+  **Change:** new-chat draft panel inline in the composer strip before the first message; `phrase_spacing` rule
+  (`ка к-то та кможн обыло` → `как-то так можно было`); icon-only AI quick-fix button (one press puts the AI answer
+  into the composer); icon-only Undo/Redo arrow buttons before it; UI in English, Russian and Simplified Chinese
+  (`gui/locales/{en,ru,zh}.json`, 226 equal keys, English checked twice and Chinese four times by separate subagents
+  under the development administrator/lead); full trilingual docs `README.md` / `README.ru.md` / `README.zh.md` and
+  `docs/LOCALIZATION.md`. `npm test` **57/57 PASS** (34 engine + 23 GUI), `version:check` OK 0.7.0. Live Desktop 0.7.0
+  visual check — UNKNOWN (mock-host tests only). Install: `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.7.0`
+  or local checkout/scripts. GitHub Actions not used.
 - **0.6.2 PUBLISHED (2026-12-23):** npm `opencode-prompt-fixer@0.6.2` — `latest` = 0.6.2 (web-auth/OTP publish; 30 files,
   3.5 MB packed / 13,974,046 B unpacked, shasum `11a5c524520d32124c9566dca1328dc5aa03913f`, integrity
   `sha512-gU/J0JtaneY5S0+P1bbNmjITkup69Gqo5F0KkXs18QnDIchUpvclV35PfpUzETAaOdXfNh0FRze1hDGnuwJqbA==`); GitHub `main` =

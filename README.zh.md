@@ -37,7 +37,7 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
   `лась`/`сино`，而 `лиса`/`сено` 保持正确。
 - **发送时自动修正和带错误阻止发送默认关闭（自 0.5.0）：** 默认 `autoFixOnSend: false`、`fixAmbiguous: false`、
   `allowSendWithErrors: true`，插件只检查并显示结果，不会自动改写或阻止提示词。可在“设置”面板或
-  `opencode.jsonc` 中开启；当 `allowSendWithErrors: false` 且仍有检查结果时，hook 会阻止提示词发送给模型。
+  `opencode.jsonc` 中开启；当 `allowSendWithErrors: false` 且仍有检查结果时，服务器钩子会阻止提示词发送给模型。
 - **词典和第三方检查集中管理：** 在“词典”标签页中添加本地文件（`.aff`+`.dic`、`words.txt`、`words.json`、
   `.mjs/.js` 检查模块）、文件夹或 npm/`github:`/路径模块；数据复制到项目中并注册，无需编辑 `opencode.jsonc`
   即可停用/启用/移除。KOI8-R 和 Windows-1251 会自动转换为 UTF-8。
@@ -89,7 +89,7 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
 }
 ```
 
-- `autoFixOnSend`（默认 **`false`**）——在 `prompt` hook 中自动修正检查结果；请有意识地开启（`true`）。
+- `autoFixOnSend`（默认 **`false`**）——在 `prompt` 钩子中自动修正检查结果；请有意识地开启（`true`）。
 - `fixAmbiguous`（默认 **`false`**）——发送时同时修正有歧义的检查结果。
 - `allowSendWithErrors`（默认 **`true`**）——仍有检查结果时允许发送；要与 `autoFixOnSend: true` 一起设为
   `false` 才能禁止带未修正错误发送。
@@ -132,7 +132,7 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
   когда, который…, где, куда, откуда, пока, хотя, поскольку, кто`）、`но` 前逗号、插入语前后逗号
   （`например, пожалуйста, к сожалению, к счастью, во-первых, во-вторых, в-третьих, по-моему, следовательно,
   итак`）。
-- **自定义写法：** 在错误卡片中输入自己的写法并按“应用自定义”/“记住”——替换保存在 Desktop `Store`（`customFixes`，
+- **自定义写法：** 在错误卡片中输入自己的写法并按“应用自定义写法”/“记住”——替换保存在 Desktop `Store`（`customFixes`，
   最多 100 条）。项目级替换：`.opencode/prompt-fixer-words.txt`，每行 `单词 => 替换`。
 - **不会修改：** 代码块、行内代码、URL、Markdown 链接、文件路径、`@提及`、斜杠命令、电子邮件、文件名、带数字/下划线
   的标识符、真正的英文单词。
@@ -169,7 +169,7 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
 - 纯图标按钮：**撤销**（`arrow-left`）、**重做**（`arrow-right`），然后是 **AI 快速修正**（大脑图标），
   再是 **AI**（打开面板的 AI 标签页）和 **面板**；
 - 错误卡片：`第 1 项，共 N 项`、规则说明、`原文 → 改为`、`‹` / `›`、最多 8 个候选、**应用**、**跳过**、
-  **加入词典**（错别字/粘连/拆开）、**自定义写法** 输入框及 **应用自定义** 和 **记住**（按 Enter 应用输入值；
+  **加入词典**（错别字/粘连/拆开）、**自定义写法** 输入框及 **应用自定义写法** 和 **记住**（按 Enter 应用输入值；
   输入框保持焦点和文本）；
 - 所有检查结果列表（最多 30 行，其余用计数显示），**撤销 / 重做**文字按钮，以及窗口内存中的多步历史（最多 30 步）。
 
@@ -204,7 +204,7 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
 
 ### 隐私和限制
 
-- **提示词文本绝不写入日志或磁盘。** 分析在内存中进行。窗口编辑历史保存在 GUI 内存中（≤ 30 步）；hook 发送历史
+- **提示词文本绝不写入日志或磁盘。** 分析在内存中进行。窗口编辑历史保存在 GUI 内存中（≤ 30 步）；发送钩子历史
   保存在服务器进程内存中（每个项目实例 ≤ 20 条，重启后清空）。只有用户明确操作时才会写项目文件：
   `.opencode/prompt-fixer-config.json`（布尔开关和词典名称/路径——不含提示词文本）、
   `.opencode/prompt-fixer-dictionaries/<name>/` 和 `.opencode/prompt-fixer-checkers/<name>.mjs`（用户选择的文件）。
@@ -218,7 +218,7 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
   不检查英语拼写（除键盘布局识别和常见英语单词外）；标点和粘连/拆开单词的启发式可能出错（它们标记为
   `ambiguous`，在“询问”模式下不会未经用户确认而应用；发送时只有在用户启用 `autoFixOnSend: true` 和
   `fixAmbiguous: true` 后才修正）。`phrase_spacing` 仅对经词典验证的可疑词串切分有把握；不会处理正常短语。
-- **发送阻止（默认关闭）：** 默认 `allowSendWithErrors: true` 且 `autoFixOnSend: false`，因此 hook 既不修改也不
+- **发送阻止（默认关闭）：** 默认 `allowSendWithErrors: true` 且 `autoFixOnSend: false`，因此钩子既不修改也不
   阻止任何内容。如果用户启用 `autoFixOnSend: true` 并关闭 `allowSendWithErrors`（`false`），剩余检查结果会让
   OpenCode 拒绝把提示词发送给模型：CLI 为 `UnexpectedStatus: 500`、退出码 1；Desktop 为
   `Checking delivery · server error`（OpenCode 尚无类型化拒绝）。带附件/提及/技能的提示词不检查也不阻止。详情见
@@ -262,7 +262,7 @@ sentence_period | comma_before_conjunction | comma_before_but | intro_word | rep
   小品词、断词无错误部分建议、`ка к-то та кможн обыло → как-то так можно было`、词典模块、检查器模块和崩溃隔离、
   安装 Windows-1251/KOI8-R 词典、停用/启用、项目配置、带开关的 `fixPromptForSend`、应用修改）；
   `test/gui.test.mjs` 23 个测试（GUI 模拟宿主：`composer.before` 槽、面板、逐条查看、全部修正、Ask/Auto 与
-  `resolve`、自定义写法和 Enter、多步撤销/重做、hook 历史、`N / M` 计数、过期修改、发送开关、词典标签页的
+  `resolve`、自定义写法和 Enter、多步撤销/重做、发送钩子历史、`N / M` 计数、过期修改、发送开关、词典标签页的
   文件/文件夹/模块/停用、AI 标签页的请求/回答/替换/撤销/错误、新聊天内嵌面板、纯图标撤销/重做/AI 快速修正按钮及
   一键应用 AI、RU/EN/ZH 本地化与相同键集合、清单、RPC v3、静态禁止网络/进程/eval）。
 - OpenCode 0.4.0–0.6.2 的实机检查记录在 `docs/VERIFICATION.md`；0.7.0 完成了自动测试和模拟宿主检查。0.7.0 的
