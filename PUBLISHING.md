@@ -1,8 +1,30 @@
 # Publication checklist — Prompt Fixer
 
-## Current state (2026-12-24)
+## Current state (2026-12-26)
 
-- **0.8.0 (published 2026-12-24):** GitHub `main` contains feature commit `0ac2e27` + docs, annotated tag/release
+- **0.9.0 (published 2026-12-26):** GitHub `main` contains feature commit `7b17051` + docs commit; annotated tag/release
+  `v0.9.0` (tag target `7b17051`) (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.9.0`).
+  **npm `opencode-prompt-fixer@0.9.0` PUBLISHED and `latest`:** registry time `2026-12-26T08:48:39Z` (processed ~4 min
+  after `PUT 202`), 41 files, 5.3 MB packed / 18,432,874 B unpacked, shasum
+  `7d3b094d74a03ec95e300cfd94483e07fc9e1312`, integrity
+  `sha512-/4ZLiTONlZ5Gfq/6nlf3+FaPPmWB3TbxlrJrmEHsDFBE3dUtoEYja0A7HlnV2WdzhAcyBE+d6X3+ZTqN6mfzOw==`;
+  dependencies unchanged (`nspell@^2.1.5`, `dictionary-en@^4.0.0`, `dictionary-ru@^3.0.0`,
+  `@opencode/plugin@^2.6.6`). Active profile updated: `"opencode-prompt-fixer@0.9.0"` in global `opencode.jsonc`
+  (backup `F:\SYSTEM_DATA_WIN11\Temp\opencode\opencode.jsonc.bak-20261226-before-090`); `opencode plugin list` →
+  `u-prompt-fixer 0.9.0 opencode-prompt-fixer@0.9.0`; `opencode plugin check` → `u-prompt-fixer 0.9.0 (current)`;
+  active server log entrypoint `.../.cache/opencode/npm/opencode-prompt-fixer@0.9.0/.../src/index.ts`; cached files match
+  local SHA-256. **Changes:** AI model fallback across connected models (composer model → paid OpenCode → best free →
+  Command Code → other connected → VPN-prone providers), provider-wide limit/geo skips, bounded attempts/timeouts,
+  `usedModel`/`fallback`/`attempted`/`vpnHint` in RPC, answered-model line and VPN hint in AI tab/bar (RU/EN/ZH, 232 keys
+  each), pure `src/model-fallback.mjs` (static no-network/no-process/no-eval guard), updated README×3/CHANGELOG/
+  SECURITY/VERIFICATION/LOCALIZATION. `npm test` **68/68 PASS** (36 engine + 24 GUI + 8 fallback), `version:check` OK
+  0.9.0. Live checks: isolated server `ai`/`resolve`/current-first/screenshot scenario; active-profile live RPC `ai`
+  (rate-limited free current → `commandcode/flint-v1.1:free`, `fallback:true`, `attempted:3`, 11.2 s; current
+  `commandcode/deepseek-v4.1-flash` → `fallback:false`, `attempted:1`, 1.5 s), `resolve` → free
+  `commandcode/beam-contributor:free`. Live Desktop 0.9.0 visual check — UNKNOWN (user window reload/approval needed;
+  mock-host GUI tests passed). Publish note: non-interactive shell `npm publish` returned EOTP (2FA for direct publish);
+  visible PowerShell `npm publish --access public` with owner web-auth approval succeeded (`PUT 202`, CLI exit 0).
+- **0.8.0 (published 2026-12-24; previous):** GitHub `main` contains feature commit `0ac2e27` + docs, annotated tag/release
   `v0.8.0` (tag target `0ac2e27`) (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`).
   **npm `opencode-prompt-fixer@0.8.0` PUBLISHED and `latest`:** registry time `2026-12-24 18:00:55Z`, 40 files,
   5.3 MB packed / 18,388,196 B unpacked, shasum `1e6f9c191917d67ce498ed23144c48fc31a21661`, integrity
