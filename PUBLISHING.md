@@ -24,6 +24,11 @@
   `commandcode/beam-contributor:free`. Live Desktop 0.9.0 visual check — UNKNOWN (user window reload/approval needed;
   mock-host GUI tests passed). Publish note: non-interactive shell `npm publish` returned EOTP (2FA for direct publish);
   visible PowerShell `npm publish --access public` with owner web-auth approval succeeded (`PUT 202`, CLI exit 0).
+  The published npm tarball contains the pre-publish README wording "0.9.0 prepared for release" (frozen at upload
+  time; `main` README after docs commits states "released"); release metadata is recorded here and in
+  `docs/VERIFICATION.md`. Independent acceptance: **9.2/10 ACCEPT** (>= 8.5); non-blocking gaps: frozen tarball README
+  wording, local `AGENTS.md` dependency list updated to include `dictionary-en`, Desktop visual UNKNOWN, live all-fail
+  `vpnHint` covered by unit/mock only.
 - **0.8.0 (published 2026-12-24; previous):** GitHub `main` contains feature commit `0ac2e27` + docs, annotated tag/release
   `v0.8.0` (tag target `0ac2e27`) (`https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.8.0`).
   **npm `opencode-prompt-fixer@0.8.0` PUBLISHED and `latest`:** registry time `2026-12-24 18:00:55Z`, 40 files,
