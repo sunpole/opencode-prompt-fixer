@@ -16,10 +16,11 @@
 ввода; панель, которая работает в новом чате до первого сообщения; и полный интерфейс на английском, русском и
 китайском (упрощённый китайский).**
 
-Статус: **0.9.0 подготовлен к релизу на GitHub и в npm** — тег/релиз GitHub `v0.9.0` и npm
-`opencode-prompt-fixer@0.9.0`; точные метаданные реестра npm и результаты живой проверки записываются в
-`PUBLISHING.md` и `docs/VERIFICATION.md` после публикации. Установка с GitHub:
-`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0`; из npm:
+Статус: **0.9.0 выпущен на GitHub и в npm** — GitHub `main`, коммит функции `7b17051` (+ доки), тег/релиз `v0.9.0`
+(тег на `7b17051`); npm `latest` = `opencode-prompt-fixer@0.9.0` (опубликован 26.12.2026; 41 файл, 18 432 874 Б
+unpacked, shasum `7d3b094d74a03ec95e300cfd94483e07fc9e1312`, integrity
+`sha512-/4ZLiTONlZ5Gfq/6nlf3+FaPPmWB3TbxlrJrmEHsDFBE3dUtoEYja0A7HlnV2WdzhAcyBE+d6X3+ZTqN6mfzOw==`). Установка с
+GitHub: `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0`; из npm:
 `opencode plugin add opencode-prompt-fixer@0.9.0`.
 
 **Главное в 0.9.0:** запасной выбор моделей для ИИ через подключённые провайдеры — ИИ-помощник, ИИ-исправление и

@@ -1,9 +1,11 @@
 # Verification record — Prompt Fixer (0.1.0 → 0.9.0)
 
 Date: 2026-12-26. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
-Latest plugin version **0.9.0** — pre-release verification is recorded below; GitHub and npm publication metadata are
-recorded in `PUBLISHING.md` and in the release table after publication. Previous 0.8.0, 0.7.0 (unpublished), 0.6.2,
-0.6.1, 0.6.0, 0.5.0, 0.4.0.
+Latest plugin version **0.9.0** — GitHub `main` feature `7b17051` (+ docs commit), tag/release `v0.9.0` (tag target
+`7b17051`); npm `opencode-prompt-fixer@0.9.0` published as `latest` (2026-12-26 08:48:39Z; 41 files, 18,432,874 B
+unpacked, shasum `7d3b094d74a03ec95e300cfd94483e07fc9e1312`, integrity
+`sha512-/4ZLiTONlZ5Gfq/6nlf3+FaPPmWB3TbxlrJrmEHsDFBE3dUtoEYja0A7HlnV2WdzhAcyBE+d6X3+ZTqN6mfzOw==`); active profile
+updated to 0.9.0. Previous 0.8.0, 0.7.0 (unpublished), 0.6.2, 0.6.1, 0.6.0, 0.5.0, 0.4.0.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
 
@@ -23,7 +25,14 @@ Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — n
 | Isolated live — privacy | PASS | Search of isolated server stdout/stderr logs for prompt/answer fragments (`превет`, `Привет, как дела`, `зделать`) → **0 matches**; only model labels and attempt counts appear in fallback logs |
 | VPN hint | PASS (unit + mock GUI), UNKNOWN (live all-fail) | Classifier: Google `User location is not supported for the API use.` → `geo`, provider-wide skip, `vpnHint: true`; OpenAI `Generation credentials are unavailable`/network errors → `vpnHint: true`; GUI shows RU/EN hint when RPC returns `vpnHint: true`. The live all-fail path was not forced because the free Command Code model answered; live OpenCode Go limit and free limit messages were exercised |
 | Live Google geo error observed (isolated profile API probe) | PASS | Direct `POST /api/experimental/generate/text` for `google/gemini-3.6-flash` returned `ProviderRequestError` 400 `User location is not supported for the API use.`; OpenAI returned `ServiceUnavailableError` 503 `Generation credentials are unavailable`; these exact messages are covered by the classifier test |
-| Live Desktop 0.9.0 visual check | UNKNOWN | To be checked after the active-profile npm update and Desktop window reload (see active-profile install rows after publication) |
+| Independent verifier (`code-verifier`) | PASS | Report: `npm test` 68/68 pass, 0 fail (36 core + 24 GUI + 8 fallback); `version:check` OK 0.9.0; `node --check` all 6 files EXIT=0; `git show --stat 7b17051` 18 files; `src/model-fallback.mjs` has no imports/require/fetch/child_process/eval/console, correct fallback order and limits, `vpnHint` for geo/OpenAI/Google; GUI uses `usedModel`/`ai.vpnHint`; locales 232/232/232 equal keys and placeholders; RPC contract untouched (RPC_VERSION 3, input schemas unchanged); no secrets/tokens/passwords in diff; no blockers |
+| GitHub release `v0.9.0` | PASS | `main` pushed `9b99319..7b17051`; annotated tag `v0.9.0` pushed (`git ls-remote` tag object `27bc288d…`, target `7b17051`); GitHub Release created `https://github.com/sunpole/opencode-prompt-fixer/releases/tag/v0.9.0` with 0.9.0 notes |
+| npm publish `0.9.0` | PASS | `npm login --auth-type=web` completed by owner in browser (`npm whoami` = `sunpole`); non-interactive `npm publish` returned EOTP (2FA for direct publish); visible PowerShell `npm publish --access public` ran `prepublishOnly` 68/68 and web-auth was approved in browser (`PUT 202`, "Your package is being processed", CLI exit 0); registry processed ~4 min later: `latest` = `0.9.0`, 41 files, 18,432,874 B unpacked, shasum `7d3b094d74a03ec95e300cfd94483e07fc9e1312`, integrity `sha512-/4ZLiTONlZ5Gfq/6nlf3+FaPPmWB3TbxlrJrmEHsDFBE3dUtoEYja0A7HlnV2WdzhAcyBE+d6X3+ZTqN6mfzOw==`, time 2026-12-26T08:48:39Z, dependencies unchanged (`nspell`, `dictionary-en`, `dictionary-ru`, `@opencode/plugin`) |
+| Active profile install | PASS | Backup `F:\SYSTEM_DATA_WIN11\Temp\opencode\opencode.jsonc.bak-20261226-before-090`; `opencode plugin add opencode-prompt-fixer@0.9.0` → "installed and added"; global `opencode.jsonc` entry `"opencode-prompt-fixer@0.9.0"`; `opencode plugin list` → `u-prompt-fixer 0.9.0 opencode-prompt-fixer@0.9.0`; `opencode plugin check` → `u-prompt-fixer 0.9.0 (current)`; active server log: `loading plugin id=opencode-prompt-fixer@0.9.0 entrypoint=file:///C:/Users/akits/.cache/opencode/npm/opencode-prompt-fixer@0.9.0/1798274977082/node_modules/opencode-prompt-fixer/src/index.ts`; cached npm files match local SHA-256: `gui/init.js` (`E2C2C591…`), `src/model-fallback.mjs` (`BBF2D427…`), `src/index.ts` (`BE0B6EA5…`), `package.json` (`69D144B7…`) |
+| Active profile live RPC (0.9.0 in user's profile) | PASS | `status` → `version:"0.9.0", rpcVersion:3, dictionaryLoaded:true`; `ai` with rate-limited current `opencode/deepseek-v4.1-flash-free` → `{ok:true, text:"привет, как дела?", usedModel:"commandcode/flint-v1.1:free", fallback:true, attempted:3}` in 11.2 s; `ai` with current `commandcode/deepseek-v4.1-flash` → `{ok:true, text:"Привет, как дела?", usedModel:"commandcode/deepseek-v4.1-flash", fallback:false, attempted:1}` in 1.5 s; `resolve` with rate-limited free current and item `зделать` → `{ok:true, choices:{"i1":0}, resolved:1, usedModel:"commandcode/beam-contributor:free", fallback:true}` in 17.7 s |
+| Live Desktop 0.9.0 visual check | UNKNOWN | Agent verified the 0.9.0 server/RPC in the active profile and GUI contract via mock host; the open Desktop window must be reloaded/approved by the user to confirm the visual panel state (`v0.9.0`, answered-model line, error VPN hint) |
+
+## 0.8.0 — English/Chinese dictionaries, code protection, subagent roles and strict acceptance
 
 | Check | Status | Evidence |
 |---|---|---|

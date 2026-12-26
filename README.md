@@ -15,10 +15,11 @@ dictionary); an AI prompt assistant with automatic fallback across connected mod
 button; undo/redo arrow buttons in the composer bar; a panel that works in a new chat before the first message; and a
 complete interface in English, Russian and Simplified Chinese.**
 
-Status: **0.9.0 prepared for release on GitHub and npm** — GitHub tag/release `v0.9.0` and npm
-`opencode-prompt-fixer@0.9.0`; exact npm registry metadata and live verification results are recorded in
-`PUBLISHING.md` and `docs/VERIFICATION.md` after publication. Install from GitHub:
-`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0`; from npm:
+Status: **0.9.0 released on GitHub and npm** — GitHub `main` feature commit `7b17051` (+ docs) and tag/release `v0.9.0`
+(tag target `7b17051`); npm `latest` = `opencode-prompt-fixer@0.9.0` (published 2026-12-26; 41 files, 18,432,874 B
+unpacked, shasum `7d3b094d74a03ec95e300cfd94483e07fc9e1312`, integrity
+`sha512-/4ZLiTONlZ5Gfq/6nlf3+FaPPmWB3TbxlrJrmEHsDFBE3dUtoEYja0A7HlnV2WdzhAcyBE+d6X3+ZTqN6mfzOw==`). Install from
+GitHub: `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0`; from npm:
 `opencode plugin add opencode-prompt-fixer@0.9.0`.
 
 **Main in 0.9.0:** AI model fallback across connected models — the AI assistant, AI quick fix and Auto-mode `resolve`

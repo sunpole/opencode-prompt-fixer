@@ -12,8 +12,10 @@ jieba 词表（`data/zh-dict.txt`）、拼写错误、键盘布局、品牌音�
 `ru-extended`）；带自动备用模型选择和一键纯图标 AI 修正按钮的 AI 提示词助手；输入框上方的撤销/重做箭头按钮；在全新
 聊天中第一条消息之前也能打开的面板；以及完整的英语、俄语和简体中文界面。**
 
-状态：**0.9.0 已准备在 GitHub 和 npm 发布** — GitHub 标签/发布 `v0.9.0` 和 npm `opencode-prompt-fixer@0.9.0`；
-确切的 npm 注册表元数据和实机验证结果会在发布后记录在 `PUBLISHING.md` 和 `docs/VERIFICATION.md` 中。从 GitHub
+状态：**0.9.0 已在 GitHub 和 npm 发布** — GitHub `main` 功能提交 `7b17051`（之后更新文档）+ 标签/发布 `v0.9.0`
+（标签指向 `7b17051`）；npm `latest` = `opencode-prompt-fixer@0.9.0`（2026-12-26 发布；41 个文件，18,432,874 B
+unpacked，shasum `7d3b094d74a03ec95e300cfd94483e07fc9e1312`，integrity
+`sha512-/4ZLiTONlZ5Gfq/6nlf3+FaPPmWB3TbxlrJrmEHsDFBE3dUtoEYja0A7HlnV2WdzhAcyBE+d6X3+ZTqN6mfzOw==`）。从 GitHub
 安装：`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0`；从 npm：
 `opencode plugin add opencode-prompt-fixer@0.9.0`。
 
