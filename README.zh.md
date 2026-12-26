@@ -1,6 +1,6 @@
 # Prompt Fixer
 
-[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-59%2F59-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
+[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-68%2F68-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
 
 [English](README.md) · [Русский](README.ru.md) · **中文**
 
@@ -9,30 +9,24 @@
 jieba 词表（`data/zh-dict.txt`）、拼写错误、键盘布局、品牌音译、连字符小品词、连写短语（`незнаю → не знаю`、
 `врятли → вряд ли`）、短语中错位的空格（`ка к-то та кможн обыло → как-то так можно было`）、-тся/-ться、空格和标点；
 可选的发送时自动修正和仍有错误时阻止发送（默认关闭）；面板中的词典和第三方检查（包括可选的扩展 Hunspell 词典
-`ru-extended`）；带一键纯图标 AI 修正按钮的 AI 提示词助手；输入框上方的撤销/重做箭头按钮；在全新聊天中第一条消息
-之前也能打开的面板；以及完整的英语、俄语和简体中文界面。**
+`ru-extended`）；带自动备用模型选择和一键纯图标 AI 修正按钮的 AI 提示词助手；输入框上方的撤销/重做箭头按钮；在全新
+聊天中第一条消息之前也能打开的面板；以及完整的英语、俄语和简体中文界面。**
 
-状态：**0.8.0 已在 GitHub 和 npm 发布** — GitHub `main`（功能提交 `0ac2e27` 之后更新文档）+ 标签/发布 `v0.8.0`
-（标签指向 `0ac2e27`）；npm `latest` = `opencode-prompt-fixer@0.8.0`（2026-12-24 发布；40 个文件，18,388,196 B
-unpacked，shasum `1e6f9c191917d67ce498ed23144c48fc31a21661`，integrity
-`sha512-yqKwsckXIvZGrfQwFUrIcKurjdIFNsURF1mOGZUaGSmtuv06qZZTOYVfbKBIYJrU1TFIzm3KUZoJarjkenr51g==`）。从 GitHub
-安装：`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`；从 npm：
-`opencode plugin add opencode-prompt-fixer@0.8.0`。
+状态：**0.9.0 已准备在 GitHub 和 npm 发布** — GitHub 标签/发布 `v0.9.0` 和 npm `opencode-prompt-fixer@0.9.0`；
+确切的 npm 注册表元数据和实机验证结果会在发布后记录在 `PUBLISHING.md` 和 `docs/VERIFICATION.md` 中。从 GitHub
+安装：`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0`；从 npm：
+`opencode plugin add opencode-prompt-fixer@0.9.0`。
 
-**0.8.0 主要内容：** 英语拼写使用 `dictionary-en@4.0.0`（约 49,568 词）+ `data/en-tech.txt`（技术词汇）和
-`en_spelling` 规则（`teh → the`、`recieve → receive`，最多 8 个候选），以及英语重复单词；代码与标识符保护
-（fenced/inline code、camelCase/PascalCase/snake_case、CLI 参数、调用、dotted identifiers、URL、电子邮件）；
-中文检查使用 `data/zh-dict.txt`（来自 jieba 的 349,040 词，MIT）和精选 `data/zh-typos.txt`（112 个常见错别字，
-MIT）：`zh_typo`（`因该 → 应该`、`时侯 → 时候`）、`zh_punctuation`（`你好,世界 → 你好，世界`，ambiguous）、
-`zh_spacing`（汉字之间及全角标点周围的多余空格，ambiguous）、`repeated_word`（`这个这个 → 这个`）、`word_join`
-（`我 们 → 我们`）；新增 `status.dictionary` 字段（`enDictWords`、`enTechWords`、`zhWords`、`zhTypos`、
-`enDictionary`、`zhDictionary`），词典面板显示 RU/EN/ZH 计数，新增本地化规则 `rule.enSpelling`、`rule.zhTypo`、
-`rule.zhPunctuation`、`rule.zhSpacing`；`.opencode/agents/` 中的子代理与验收流程（`project-manager`、
-`code-developer`、`code-verifier`、`acceptance-reviewer`，见 `docs/SUBAGENTS.md`）。测试：**59/59 通过**
-（36 个引擎 + 23 个 GUI）。此前 npm 发布：0.7.0（新聊天第一条消息之前也能打开面板、`phrase_spacing`、一键 AI 快速
-修正按钮、EN/ZH/RU 界面）；0.6.2（修复 Desktop 2.6.7 中 `ui.field` 的焦点和输入）；0.6.1（远距离拼写错误的
-频率兜底：`оспики`/`осибки`/`ошпики` → `ошибки`）；0.6.0（严格的 `dictionary-ru@3` 基础词典、连写短语、可选
-`ru-extended`）。
+**0.9.0 主要内容：** AI 备用模型选择——AI 助手、AI 快速修正和自动模式 `resolve` 先使用输入框当前模型，然后依次尝试
+付费 OpenCode 模型（`opencode-go`，然后是付费的 `opencode`）、已连接提供商中最佳合适的免费模型、下一个已连接模型
+（优先 Command Code，然后其他非 VPN 提供商），最后是需要 VPN 的提供商（OpenAI/ChatGPT、Google、Anthropic）。
+提供商级限额或地区限制会跳过该提供商同类的其余模型；尝试次数和超时受限；`ai`/`resolve` 返回 `usedModel`、
+`fallback`、`attempted` 和 `vpnHint`；AI 标签页显示实际回答的模型，OpenAI/Google 全部失败时显示本地化的 VPN
+提示。测试：**68/68 通过**（36 引擎 + 24 GUI + 8 fallback）。此前的 0.8.0：英语拼写（`dictionary-en@4.0.0` +
+`en_spelling`）、中文检查（`data/zh-dict.txt`、`data/zh-typos.txt`、`zh_typo`、`zh_punctuation`、`zh_spacing`）、
+代码和标识符保护、RU/EN/ZH 词典计数、子代理与严格验收；0.7.0：新聊天中也能打开面板、`phrase_spacing`、一键
+AI 快速修正按钮、撤销/重做箭头、EN/RU/ZH 界面；0.6.x：严格 `dictionary-ru@3` 基础词典、连写短语、可选
+`ru-extended`、`ui.field` 焦点修复；0.5.0：默认发送设置更保守。
 
 OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://opencode.ai)）；本插件是非官方社区插件，
 与 OpenCode 团队无关，也未获其认可。
@@ -57,8 +51,14 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
 - **词典和第三方检查集中管理：** 在“词典”标签页中添加本地文件（`.aff`+`.dic`、`words.txt`、`words.json`、
   `.mjs/.js` 检查模块）、文件夹或 npm/`github:`/路径模块；数据复制到项目中并注册，无需编辑 `opencode.jsonc`
   即可停用/启用/移除。KOI8-R 和 Windows-1251 会自动转换为 UTF-8。
-- **AI 助手和一键 AI 修正：** “AI”标签页接收请求或快捷预设，并通过 `experimental.generate.text` 把当前提示词和
-  请求发送给输入框模型；工具条中的大脑图标按钮立即运行“修正错误和拼写”预设并将回答填入输入框（可撤销）。
+- **AI 助手、一键 AI 修正与备用模型（0.9.0）：** “AI”标签页接收请求或快捷预设，并通过 OpenCode
+  `experimental.generate.text`（RPC `ai`）发送当前提示词和请求；工具条中的大脑图标按钮立即运行“修正错误和拼写”
+  预设并将回答填入输入框（可撤销）。调用先使用输入框当前模型（未提供模型时使用 OpenCode 默认模型），遇到限额、
+  错误或空回答时依次切换：付费 OpenCode 模型（`opencode-go`，然后付费的 `opencode`）→ 已连接提供商中最佳合适的
+  免费模型 → 下一个已连接模型（优先 Command Code，然后其他非 VPN 提供商）→ VPN 依赖型提供商（OpenAI/ChatGPT、
+  Google、Anthropic）。提供商级限额或地区限制会一次跳过该提供商同类的其余模型；单模型错误、超时和空回答继续尝试
+  下一个候选。AI 标签页显示回答的模型；如果 OpenAI/ChatGPT 或 Google 的全部模型都因地区/网络/凭据错误失败，
+  面板和工具条会显示本地化的开启 VPN 并重试提示。
 - **在全新聊天中即可使用，位于输入框上方：** 工具条和内嵌面板在第一条消息之前就可用；可逐条查看、全部修正、输入
   自定义写法，用箭头或文字按钮撤销/重做，为有歧义的地方切换“询问/自动”模式；可通过 `showBar` 隐藏工具条，也可
   隐藏侧边面板。
@@ -70,10 +70,10 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
 要求：OpenCode Desktop 2.6.6+（GUI 契约 `1.22`）或 OpenCode 服务器 2.6.6+；Node.js 20+ 仅用于测试和本地开发。
 插件代码不访问网络；只有 OpenCode 在 AI 助手、AI 快速修正或自动模式请求模型时才调用网络。
 
-1. **GitHub（0.8.0）：** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`（不带标签会安装
-   `main` 最新版本）。标签和发布 `v0.8.0` 已发布。
-2. **npm（已发布 0.8.0）：** `opencode plugin add opencode-prompt-fixer@0.8.0`。检查：`opencode plugin list` →
-   `u-prompt-fixer 0.8.0 opencode-prompt-fixer@0.8.0`，`opencode plugin check` → `current`。
+1. **GitHub（0.9.0）：** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0`（不带标签会安装
+   `main` 最新版本）。标签和发布 `v0.9.0` 包含上述 0.9.0 更改。
+2. **npm（0.9.0）：** `opencode plugin add opencode-prompt-fixer@0.9.0`。检查：`opencode plugin list` →
+   `u-prompt-fixer 0.9.0 opencode-prompt-fixer@0.9.0`，`opencode plugin check` → `current`。
 3. **本地检出：** `git clone`、`npm install`，然后 `./scripts/install.ps1`（Windows）或 `sh scripts/install.sh`
    （macOS/Linux）——会把 `src`、`gui`、`data`（包括可选内置词典 `data/ru-dict/`）、`package.json` 和运行时依赖
    （`nspell`、`dictionary-ru`、`dictionary-en`、`is-buffer`）复制到
@@ -89,7 +89,7 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
 {
   "plugins": [
     {
-      "package": "opencode-prompt-fixer@0.8.0",
+      "package": "opencode-prompt-fixer@0.9.0",
       "options": {
         "autoFixOnSend": false,
         "fixAmbiguous": false,
@@ -182,14 +182,23 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
   rule, note }] } }`；检查结果进入统一列表（`kind: external`），崩溃的检查器会被忽略。详情和示例见
   `docs/DICTIONARIES.md`。
 
-### AI 提示词助手与一键 AI 修正
+### AI 提示词助手、一键 AI 修正与备用模型
 
 - **“AI”标签页：** 输入请求（“写得更短”“写得更清楚”“这个提示词有什么问题？”）或按快捷预设——修正错误并改进、
   写得更清楚、缩短、添加要求、提示词有什么问题？插件通过 `experimental.generate.text`（RPC `ai`）发送当前
   输入框文本和你的请求，显示回答并提供**替换提示词**按钮（可用撤销恢复）。工具条中的 **AI** 按钮打开此标签页。
+- **备用模型选择（0.9.0）：** `ai`、AI 快速修正和自动模式 `resolve` 先使用输入框选择的模型（未提供模型时使用
+  OpenCode 默认模型）。遇到限额、地区限制、套餐限制、模型不可用、超时、网络错误或空回答时，插件继续尝试下一个
+  候选：付费 OpenCode 模型（`opencode-go`，然后付费的 `opencode`）→ 已连接提供商中最佳合适的免费模型 → 下一个
+  已连接模型（优先 Command Code，然后其他非 VPN 提供商）→ VPN 依赖型提供商（OpenAI/ChatGPT、Google、Anthropic）。
+  只考虑已启用的文本/聊天模型且上下文足够；候选按文本编辑适用性评分（通用模型系列、快速/flash 变体、较低价格、
+  较大上下文）并去重；限制为 12 次尝试（`resolve` 为 8 次）、每个提供商和类别 3 次（`resolve` 为 2 次）、首次
+  45 秒、备用每次 20 秒、总共 90 秒（`resolve` 为 30/15/60 秒）。提供商级免费/Go 限额或地区限制会一次跳过该
+  提供商同类的其余模型。AI 标签页显示实际回答的模型（“回答模型：…”）；如果 OpenAI/ChatGPT 或 Google 的全部模型
+  都因地区/网络/凭据错误失败，错误信息会附加本地化的开启 VPN 并重试提示。
 - **AI 快速修正图标按钮（0.7.0）：** 输入框上方工具条中的纯图标大脑按钮（无文字，有可访问名称和提示）使用
   “修正拼写/标点/错别字”预设发送当前提示词，并一键把回答填入输入框；修改进入历史，可通过撤销恢复。输入框为空或
-  另一个 AI 请求进行中时禁用；出错时显示通常的 AI 错误通知。
+  另一个 AI 请求进行中时禁用；出错时显示通常的 AI 错误通知（需要时附带 VPN 提示）。
 
 ### 界面（OpenCode Desktop，契约 1.22）
 
@@ -216,7 +225,7 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
   修正内容、之前 → 之后、“恢复原始文本”）。
 - **词典：** 词典和第三方检查管理、RU/EN/ZH 词典计数（`enDictWords`、`enTechWords`、`zhWords`、`zhTypos`）、
   自定义替换（`from → to`，删除）、视为正确的单词（添加/删除）、关于 `.opencode/prompt-fixer-words.txt` 的提示。
-- **AI：** 给 AI 的请求、快捷预设、回答、替换提示词。
+- **AI：** 给 AI 的请求、快捷预设、回答、回答模型行、替换提示词；需要时错误文本附带 VPN 提示。
 - **设置：** 启用检查、显示工具条、有歧义的模式、在“自动”模式下按上下文选择、发送开关（`autoFixOnSend`、
   `fixAmbiguous`、`allowSendWithErrors`）、检查结果上限、当前服务器选项。
 
@@ -227,12 +236,13 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
 
 **有歧义的模式：** **询问**（默认）——“全部修正”只应用确定的修正，然后打开第一个有歧义的检查结果并给出选项；
 标点和粘连/拆开的单词只在明确选择后应用。**自动**——“全部修正”应用全部；对有多候选的有歧义单词，由输入框模型
-通过 `experimental.generate.text` 选择最合适的候选（严格 JSON；出错时本地选最佳候选）。
+通过 `experimental.generate.text` 选择最合适的候选（严格 JSON；使用相同的备用模型链；出错时本地选最佳候选）。
 
-**语言（0.7.0–0.8.0）：** 界面跟随 OpenCode Desktop 的语言：`en`（`locales/en.json`，兜底）、`ru`（`locales/ru.json`）
+**语言（0.7.0–0.9.0）：** 界面跟随 OpenCode Desktop 的语言：`en`（`locales/en.json`，兜底）、`ru`（`locales/ru.json`）
 和简体中文 `zh`（`locales/zh.json`），键集合完全一致。英语界面由独立子代理检查两次，中文界面检查四次（由开发
 管理员/负责人监督）；清单中的描述为英语。0.8.0 新增本地化规则名 `rule.enSpelling`、`rule.zhTypo`、
-`rule.zhPunctuation`、`rule.zhSpacing`。
+`rule.zhPunctuation`、`rule.zhSpacing`；0.9.0 在三种语言中新增 `ai.usedModel`、`ai.vpnHint` 并更新
+`ai.modelNote`（每种 232 个键）。
 
 ### 隐私和限制
 
@@ -240,10 +250,11 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
   保存在服务器进程内存中（每个项目实例 ≤ 20 条，重启后清空）。只有用户明确操作时才会写项目文件：
   `.opencode/prompt-fixer-config.json`（布尔开关和词典名称/路径——不含提示词文本）、
   `.opencode/prompt-fixer-dictionaries/<name>/` 和 `.opencode/prompt-fixer-checkers/<name>.mjs`（用户选择的文件）。
-- **模型调用：** AI 助手和 AI 快速修正（`ai`）最多把 20,000 个字符的提示词和 4,000 个字符的请求/预设发送给
-  `experimental.generate.text`；自动模式（`resolve`）最多发送 4,000 个字符和候选列表。模型是输入框中选择的模型
-  （可能是云端模型，受其提供商规则约束）。所有网络只通过 OpenCode 标准 API；插件代码不含网络、进程和 `eval`
-  （由静态测试检查）。
+- **模型调用：** AI 助手、AI 快速修正和自动模式（`resolve`）把提示词文本（`ai` 最多 20,000 字符，`resolve` 最多
+  4,000 字符）、请求/预设（`ai` 最多 4,000 字符）和候选发送给 OpenCode `experimental.generate.text`。调用先使用
+  输入框选择的模型，出错时可能按上述备用顺序尝试其他已连接模型——提示词文本会发送给实际回答的模型（每个模型由
+  其提供商托管或在本地运行并受其规则约束）。日志只记录模型标签、错误类型和尝试次数；提示词文本绝不写入日志。
+  所有网络只通过 OpenCode 标准 API；插件代码不含网络、进程和 `eval`（由静态测试检查）。
 - **词典：** 自动发现的项目文件夹 `.opencode/prompt-fixer-dictionaries/*` 仅作为数据读取（不执行 JS）；npm 模块、
   JS 检查器和显式路径模块和普通项目依赖一样是可执行代码——只连接可信的（许可证请自行核查）。
 - **检查级别：** 俄语词典覆盖词形变化和现代词汇，接近 Windows，但不检查俄语性/格一致、文体、分词/副动词短语和
@@ -275,13 +286,15 @@ OpenCode 和 OpenCode Desktop 由 OpenCode 团队开发（[opencode.ai](https://
   `moduleErrors`、`disabled`、`checkers`；
 - `analyze({ text, maxIssues?, extraWords?, customFixes? })` → `{ ok, issues, counts, total, truncated, chars }`
   （会使用已加载的检查器模块）；
-- `resolve({ text, items: [{ id, original, candidates }], model? })` → `{ ok, choices: { id: index }, resolved }`；
+- `resolve({ text, items: [{ id, original, candidates }], model? })` → `{ ok, choices: { id: index }, resolved,
+  usedModel?, fallback? }` 或 `{ ok: false, choices: {}, error, vpnHint?, attempted }`；
 - `history({ limit? })` → `{ ok, entries, max: 20 }`；
 - `settings({ autoFixOnSend?, fixAmbiguous?, allowSendWithErrors? })` → 将传入开关保存到项目并返回
   `{ ok, autoFixOnSend, fixAmbiguous, allowSendWithErrors, persisted }`；不带字段时读取当前值；
 - `dictionaries({ action: "list" | "reload" | "addPaths" | "addSpec" | "disable" | "enable" | "removeSpec", paths?,
   spec?, id?, name? })` → `{ ok, added?, dictionary, config?, error? }`；
-- `ai({ text, request, model? })` → `{ ok, text }` 或 `{ ok: false, error }`。
+- `ai({ text, request, model? })` → `{ ok: true, text, usedModel, fallback, attempted }` 或
+  `{ ok: false, error, attempted, vpnHint? }`（先尝试输入框模型；备用顺序见上文）。
 
 检查结果格式：`{ id, kind, rule, start, end, original, replacement, candidates: [{ value, score? }], ambiguous, note }`。
 `kind` ∈ `typo | layout | split | join | repeat | space | punct | brand | grammar | custom | external | en_spelling |
@@ -293,18 +306,23 @@ repeated_word | external_check | <第三方规则>`。
 
 ### 验证
 
-- `npm test` — **59/59 通过**：`test/core.test.mjs` 36 个测试（真实内置词典：俄语错别字、现代 IT 词汇、严格
+- `npm test` — **68/68 通过**：`test/core.test.mjs` 36 个测试（真实内置词典：俄语错别字、现代 IT 词汇、严格
   `dictionary-ru@3` 基础和 `лась`/`сино`、连写短语和数量上下文、错位空格短语修正及其边界、品牌、`-тся/-ться`、
   小品词、断词无错误部分建议、`ка к-то та кможн обыло → как-то так можно было`、词典模块、检查器模块和崩溃隔离、
-  安装 Windows-1251/KOI8-R 词典、停用/启用、项目配置、带开关的 `fixPromptForSend`、应用修改；新增英语测试：
+  安装 Windows-1251/KOI8-R 词典、停用/启用、项目配置、带开关的 `fixPromptForSend`、应用修改；英语测试：
   `en_spelling` `teh → the`、`recieve → receive`、候选、英语重复单词、代码/标识符/CLI 参数/dotted/URL/电子邮件
-  保护；新增中文测试：`zh_typo`、`zh_punctuation`、`zh_spacing`、`repeated_word`、`word_join`、代码保护）；
-  `test/gui.test.mjs` 23 个测试（GUI 模拟宿主：`composer.before` 槽、面板、逐条查看、全部修正、Ask/Auto 与
+  保护；中文测试：`zh_typo`、`zh_punctuation`、`zh_spacing`、`repeated_word`、`word_join`、代码保护）、
+  `test/gui.test.mjs` 24 个测试（GUI 模拟宿主：`composer.before` 槽、面板、逐条查看、全部修正、Ask/Auto 与
   `resolve`、自定义写法和 Enter、多步撤销/重做、发送钩子历史、`N / M` 计数、过期修改、发送开关、词典标签页的
-  文件/文件夹/模块/停用及 RU/EN/ZH 计数、AI 标签页的请求/回答/替换/撤销/错误、新聊天内嵌面板、纯图标撤销/重做/
-  AI 快速修正按钮及一键应用 AI、RU/EN/ZH 本地化与相同键集合及新规则名、清单、RPC v3、静态禁止网络/进程/eval）。
-- OpenCode 0.4.0–0.6.2 的实机检查记录在 `docs/VERIFICATION.md`；0.7.0–0.8.0 完成了自动测试和模拟宿主检查。
-  0.8.0 的 Desktop 实机视觉检查在 `docs/VERIFICATION.md` 中标记为 UNKNOWN，等待在实际窗口中确认。
+  文件/文件夹/模块/停用及 RU/EN/ZH 计数、AI 标签页的请求/回答/替换/撤销/错误、回答模型行和 RU/EN 的 VPN 提示、
+  新聊天内嵌面板、纯图标撤销/重做/AI 快速修正按钮及一键应用 AI、RU/EN/ZH 本地化与相同键集合及新规则名、清单、
+  RPC v3、静态禁止网络/进程/eval）以及 `test/fallback.test.mjs` 8 个测试（按 OpenCode/Google/OpenAI/CommandCode
+  真实消息分类错误、免费/付费模型与适用性、候选顺序——输入框模型 → 付费 OpenCode → 最佳免费 → Command Code →
+  其他已连接 → VPN 依赖型、截图场景“OpenCode 免费限额 → OpenCode Go 限额 → 免费 → Command Code”、跳过提供商
+  类别、每提供商和总尝试上限、超时、空回答和 VPN 提示）。
+- OpenCode 0.4.0–0.6.2 的实机检查以及 0.9.0 的隔离服务器备用模型检查（`ai`、`resolve`、先用当前模型、免费
+  Command Code 备用）记录在 `docs/VERIFICATION.md`；0.7.0–0.8.0 完成了自动测试和模拟宿主检查。0.9.0 的 Desktop
+  实机视觉检查记录在 `docs/VERIFICATION.md` 中。
 - `docs/DICTIONARIES.md` — 模块格式、GUI/手动连接、限制、内置英语和中文词典。`docs/VERIFICATION.md` — 完整验证
   记录。`docs/COMMUNITY_DICTIONARY.md` — 社区共享修正词典计划（尚未实现）。`docs/LOCALIZATION.md` — 语言覆盖和
   翻译检查记录。`docs/SUBAGENTS.md` — 项目子代理的角色和规则。

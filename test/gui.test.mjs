@@ -1246,6 +1246,54 @@ test("GUI: ИИ-помощник — запрос с текстом промпт
   }
 })
 
+test("GUI: ИИ — показ модели-ответчика и подсказка про VPN при vpnHint", async () => {
+  const h = createHarness()
+  try {
+    await h.settle(20)
+    h.typeText("превет ,как дела?")
+    await h.settle(45)
+    h.setAiReply(() => ({
+      ok: true,
+      text: "Привет, как дела?",
+      usedModel: "commandcode/deepseek-v4.1-flash",
+      fallback: true,
+      attempted: 3,
+    }))
+    let tree = await h.render()
+    h.byKey(tree, "pf:open-ai").props.onPress()
+    let panel = h.renderPanel()
+    assert.ok(h.textOf(panel).includes(ru["ai.modelNote"]), "подсказка о выборе модели обновлена: " + h.textOf(panel))
+    h.byKey(panel, "pfp:ai-request").props.editor.SetText("исправь ошибки")
+    h.byKey(h.renderPanel(), "pfp:ai-ask").props.onPress()
+    await h.settle(40)
+    panel = h.renderPanel()
+    let text = h.textOf(panel)
+    assert.ok(text.includes("Ответила модель: commandcode/deepseek-v4.1-flash"), "панель показывает модель-ответчика: " + text)
+    assert.ok(text.includes("Привет, как дела?"), text)
+
+    // Ошибка с vpnHint: сообщение сервера + локализованная подсказка про VPN в панели и в полосе
+    h.setAiReply(() => ({ ok: false, error: "User location is not supported for the API use.", vpnHint: true, attempted: 2 }))
+    h.byKey(h.renderPanel(), "pfp:ai-quick:0").props.onPress()
+    await h.settle(40)
+    panel = h.renderPanel()
+    text = h.textOf(panel)
+    assert.ok(text.includes("User location is not supported for the API use."), text)
+    assert.ok(text.includes(ru["ai.vpnHint"]), "подсказка про VPN в панели: " + text)
+    assert.ok(h.textOf(h.render()).includes(ru["ai.vpnHint"]), "подсказка про VPN в полосе: " + h.textOf(h.render()))
+
+    // EN-локаль: та же ошибка с vpnHint показывает английскую подсказку
+    h.setLocale("en")
+    await h.settle(15)
+    h.byKey(h.renderPanel(), "pfp:ai-quick:0").props.onPress()
+    await h.settle(40)
+    panel = h.renderPanel()
+    assert.ok(h.textOf(panel).includes(en["ai.vpnHint"]), "EN-подсказка про VPN: " + h.textOf(panel))
+    assert.ok(h.textOf(panel).includes(en["ai.failed"].split("{{")[0].trim()), h.textOf(panel))
+  } finally {
+    h.restore()
+  }
+})
+
 test("GUI: новый чат (черновик) — полоса и панель работают до первого сообщения", async () => {
   const h = createHarness()
   try {
@@ -1415,6 +1463,7 @@ test("GUI: локали EN и ZH и полнота ключей ru/en/zh", async
     "panel.tabAi", "dict.sectionTitle", "dict.addFiles", "dict.addFolder", "dict.addModule", "panel.setAutoFix",
     "panel.setFixAmbiguous", "panel.setAllowErrors", "ai.heading", "ai.ask", "ai.apply", "ai.busy", "ai.quickFix",
     "action.aiFix", "action.aiFixHelp", "ai.fixApplied", "rule.phraseSpacing",
+    "ai.usedModel", "ai.vpnHint", "ai.modelNote",
   ]) {
     assert.ok(ru[k] && en[k] && zh[k], k)
   }
@@ -1453,7 +1502,7 @@ test("манифест GUI, package.json и RPC-контракт согласо�
 })
 
 test("статическая проверка: в коде плагина нет сети, процессов и eval", () => {
-  const files = ["src/core.mjs", "src/dictionary.mjs", "src/rpc-contract.mjs", "src/index.ts", "gui/init.js"]
+  const files = ["src/core.mjs", "src/dictionary.mjs", "src/rpc-contract.mjs", "src/model-fallback.mjs", "src/index.ts", "gui/init.js"]
   const banned = [/fetch\s*\(/, /XMLHttpRequest/, /WebSocket/, /child_process/, /\beval\s*\(/, /new\s+Function\s*\(/, /https?:\/\//]
   for (const rel of files) {
     const src = fs.readFileSync(path.join(root, rel), "utf8")

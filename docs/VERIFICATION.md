@@ -1,15 +1,29 @@
-# Verification record — Prompt Fixer (0.1.0 → 0.8.0)
+# Verification record — Prompt Fixer (0.1.0 → 0.9.0)
 
-Date: 2026-12-24. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
-Latest plugin version **0.8.0** — GitHub `main` contains feature `0ac2e27` + docs, tag/release `v0.8.0`; npm
-`opencode-prompt-fixer@0.8.0` published as `latest` (2026-12-24 18:00:55Z; 40 files, 18,388,196 B unpacked, shasum
-`1e6f9c191917d67ce498ed23144c48fc31a21661`, integrity
-`sha512-yqKwsckXIvZGrfQwFUrIcKurjdIFNsURF1mOGZUaGSmtuv06qZZTOYVfbKBIYJrU1TFIzm3KUZoJarjkenr51g==`). Previous 0.7.0
-(unpublished), 0.6.2, 0.6.1, 0.6.0, 0.5.0, 0.4.0.
+Date: 2026-12-26. Environment: Windows 11, Node.js v26.14.0, OpenCode CLI 2.6.7, OpenCode Desktop 2.6.7 (Windows x64).
+Latest plugin version **0.9.0** — pre-release verification is recorded below; GitHub and npm publication metadata are
+recorded in `PUBLISHING.md` and in the release table after publication. Previous 0.8.0, 0.7.0 (unpublished), 0.6.2,
+0.6.1, 0.6.0, 0.5.0, 0.4.0.
 
 Statuses: PASS — checked with evidence; WARN — limitation/gap; UNKNOWN — not checked; FAIL — checked and broken.
 
-## 0.8.0 — English/Chinese dictionaries, code protection, subagent roles and strict acceptance
+## 0.9.0 — AI model fallback across connected models, VPN hint for OpenAI/Google
+
+| Check | Status | Evidence |
+|---|---|---|
+| `npm test` | PASS | **68/68** (36 engine + 24 GUI + 8 fallback); `version:check` OK 0.9.0; `node --check` passed for `src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`, `src/model-fallback.mjs`, `gui/init.js` |
+| Model fallback unit tests (`test/fallback.test.mjs`) | PASS | 8 tests: classification of real OpenCode/Google/OpenAI/CommandCode error messages (`limit`, `geo`, `plan`, `unavailable`, `timeout`, `network`, `empty`), free/paid detection (OpenAI empty `cost` is not free), suitability/dedupe/exclusions, candidate order (composer model → paid OpenCode → best free → Command Code → other connected → VPN-prone), screenshot scenario (`Free usage limit reached` → `OpenCode Go usage limit reached` → free → `commandcode/deepseek-v4.1-flash`), working current model first (no fallback), provider-wide skips, per-provider/per-class and total attempt caps, timeout → next model, empty answer → next model, VPN hint for Google/OpenAI |
+| GUI fallback test (`test/gui.test.mjs`) | PASS | AI tab shows answered model (`Ответила модель: commandcode/deepseek-v4.1-flash`), model note text updated; error with `vpnHint: true` shows server message plus localized `ai.vpnHint` in panel and composer bar (RU and EN); locale test verifies 232 equal keys in ru/en/zh and new keys `ai.usedModel`, `ai.vpnHint`, `ai.modelNote` |
+| Static guard | PASS | `src/model-fallback.mjs` added to the scanned files in `test/gui.test.mjs`; no network/processes/eval/`http(s)://` patterns in plugin code |
+| Tarball | PASS | `npm pack --dry-run`: `opencode-prompt-fixer-0.9.0.tgz`, 41 files, 5.3 MB packed / 18.4 MB unpacked, includes `src/model-fallback.mjs`; shasum of dry-run tarball before final docs: `37d573502be52871deae039e0e97b435381f7b81` |
+| Isolated server check — status/load (OpenCode 2.6.7, isolated `XDG_CONFIG_HOME=F:\SYSTEM_DATA_WIN11\Temp\opencode\pf-iso-090`, local plugin path, `opencode serve --port 28990`) | PASS | RPC `status` → `version: "0.9.0", rpcVersion: 3, dictionaryLoaded: true`; server log `[prompt-fixer] v0.9.0 loaded ...`; plugin entrypoint `file:///E:/!CODE_CLUB/2026/060_opencode-prompt-fixer/src/index.ts`; test server stopped after checks (port closed) |
+| Isolated live — current model first | PASS | `RPC ai` with `model: {providerID:"commandcode", id:"deepseek/deepseek-v4.1-flash"}` → `{ok:true, text:"Привет, как дела?", usedModel:"commandcode/deepseek/deepseek-v4.1-flash", fallback:false, attempted:1}` in 1.8 s (no fallback call) |
+| Isolated live — screenshot scenario | PASS | `RPC ai` with `model: {providerID:"opencode", id:"deepseek-v4.1-flash-free"}`: current free OpenCode → `Free usage limit reached` (provider-wide free skip), paid `opencode-go/deepseek-v4.1-flash` → `OpenCode Go usage limit reached` (provider-wide paid skip), free OpenCode models skipped, free Command Code model answered → `{ok:true, text:"Привет, как дела?", usedModel:"commandcode/stealth/glyph-cluster:free", fallback:true, attempted:5}` in 7.5 s; log `[prompt-fixer] ai fallback: answered by commandcode/stealth/glyph-cluster:free after 5 attempt(s)` |
+| Isolated live — `resolve` fallback | PASS | `RPC resolve` with rate-limited `opencode/deepseek-v4.1-flash-free`, text `я думаю что зделать это`, item `зделать` → `{ok:true, choices:{"i1":0}, resolved:1, usedModel:"commandcode/stealth/glyph-cluster:free", fallback:true}` |
+| Isolated live — privacy | PASS | Search of isolated server stdout/stderr logs for prompt/answer fragments (`превет`, `Привет, как дела`, `зделать`) → **0 matches**; only model labels and attempt counts appear in fallback logs |
+| VPN hint | PASS (unit + mock GUI), UNKNOWN (live all-fail) | Classifier: Google `User location is not supported for the API use.` → `geo`, provider-wide skip, `vpnHint: true`; OpenAI `Generation credentials are unavailable`/network errors → `vpnHint: true`; GUI shows RU/EN hint when RPC returns `vpnHint: true`. The live all-fail path was not forced because the free Command Code model answered; live OpenCode Go limit and free limit messages were exercised |
+| Live Google geo error observed (isolated profile API probe) | PASS | Direct `POST /api/experimental/generate/text` for `google/gemini-3.6-flash` returned `ProviderRequestError` 400 `User location is not supported for the API use.`; OpenAI returned `ServiceUnavailableError` 503 `Generation credentials are unavailable`; these exact messages are covered by the classifier test |
+| Live Desktop 0.9.0 visual check | UNKNOWN | To be checked after the active-profile npm update and Desktop window reload (see active-profile install rows after publication) |
 
 | Check | Status | Evidence |
 |---|---|---|

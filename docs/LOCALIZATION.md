@@ -1,6 +1,7 @@
 # Localization / Локализация / 本地化
 
-Prompt Fixer 0.7.0 ships a complete interface in three languages and three full README files.
+Prompt Fixer 0.9.0 ships a complete interface in three languages (introduced in 0.7.0; extended in 0.8.0 and 0.9.0)
+and three full README files.
 
 | Language | UI catalog (OpenCode Desktop locale id) | Documentation | Status |
 |---|---|---|---|
@@ -12,7 +13,7 @@ All catalogs have the same key set; `npm test` fails if a key is missing in `ru.
 `gui/init.js` uses a literal key that is absent. Placeholders (`{{n}}`, `{{word}}`, `{{message}}`, `{{from}}`, `{{to}}`,
 `{{brand}}`, `{{dict}}`, `{{list}}`, `{{version}}`, `{{chars}}`, `{{words}}`, `{{ru}}`, `{{en}}`, `{{i}}`, `{{total}}`,
 `{{hidden}}`, `{{maxIssues}}`, `{{auto}}`, `{{amb}}`, `{{allow}}`, `{{spec}}`, `{{id}}`, `{{kind}}`, `{{source}}`,
-`{{note}}`, `{{count}}`) must stay intact in every translation.
+`{{note}}`, `{{count}}`, `{{model}}`) must stay intact in every translation.
 
 ## English review (2 passes)
 
@@ -34,9 +35,11 @@ punctuation, placeholders and compact button lengths.
 ## Manifest and commands
 
 `gui/plugin.toml` `description` is a single English string (the GUI manifest has one description field):
-"Smart proofreading of Russian prompts: modern dictionary, phrase spacing fixes, auto-fix on send, connectable
-dictionaries and an AI assistant. Interface in English, Russian and Simplified Chinese". Command palette titles/descriptions come
-from the locale catalogs; `keywords` include Russian, English and Chinese search terms.
+"Smart proofreading of Russian, English and Chinese prompts: strict dictionaries (dictionary-ru, dictionary-en,
+jieba Chinese), typos, layout, phrase spacing, punctuation, code protection, auto-fix on send, connectable dictionaries
+and an AI assistant with automatic fallback across connected models. Interface in English, Russian and Simplified
+Chinese". Command palette titles/descriptions come from the locale catalogs; `keywords` include Russian, English and
+Chinese search terms.
 
 ## Notes
 
@@ -48,6 +51,8 @@ from the locale catalogs; `keywords` include Russian, English and Chinese search
   back to English. A `zht.json` catalog can be added later with the same key set.
 - Russian/English/Chinese README files are full versions of the same document; when changing features, update all
   three.
+- 0.9.0 adds `ai.usedModel` and `ai.vpnHint` and updates `ai.modelNote` in all three catalogs (232 keys each, matching
+  placeholders `{{model}}`/`{{message}}`); no 0.8.0 keys were removed.
 
 ## По-русски
 

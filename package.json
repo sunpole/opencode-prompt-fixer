@@ -1,7 +1,7 @@
 {
   "name": "opencode-prompt-fixer",
-  "version": "0.8.0",
-  "description": "OpenCode V2 plugin (server + Desktop GUI) that proofreads Russian, English and Chinese prompts: strict dictionaries (dictionary-ru, dictionary-en, jieba zh), typos, layout, phrase spacing, punctuation, code protection, auto-fix, AI quick fix, and UI in English, Russian and Chinese",
+  "version": "0.9.0",
+  "description": "OpenCode V2 plugin (server + Desktop GUI) that proofreads Russian, English and Chinese prompts: strict dictionaries (dictionary-ru, dictionary-en, jieba zh), typos, layout, phrase spacing, punctuation, code protection, auto-fix, AI quick fix with automatic fallback across connected models, and UI in English, Russian and Chinese",
   "license": "MIT",
   "author": "Anton Mahomedov (sunpole) (https://github.com/sunpole)",
   "repository": {
@@ -66,6 +66,7 @@
     "desktop-plugin",
     "proofreading",
     "ai-assistant",
+    "model-fallback",
     "custom-dictionaries",
     "spell-check",
     "russian-language",

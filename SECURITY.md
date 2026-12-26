@@ -22,8 +22,19 @@ Never include real prompts, private code, API keys, tokens, service passwords, o
 short made-up Russian phrases. The maintainer aims to acknowledge reports within 7 days and to publish a fix and
 advisory once the issue is confirmed.
 
-## Surface (0.8.0)
+## Surface (0.9.0)
 
+- **AI model fallback (0.9.0):** `ai`, AI quick fix and Auto-mode `resolve` start with the composer's current model, then
+  call OpenCode's standard `experimental.generate.text` with the next connected model in order: paid OpenCode models
+  (`opencode-go`, then paid `opencode`) → the best suitable free model → other connected models (Command Code first,
+  then non-VPN providers) → VPN-prone providers (OpenAI/ChatGPT, Google, Anthropic). The prompt text is sent to whichever
+  model answers (same request limits as before: `ai` ≤ 20 000 chars prompt + ≤ 4 000 chars request, `resolve` ≤ 20 000
+  chars text + ≤ 12 items). The plugin itself still makes no network calls, spawns no processes and uses no `eval`; the
+  new pure module `src/model-fallback.mjs` is included in the static no-network/no-process/no-eval guard. Attempts are
+  bounded (12 for `ai` / 8 for `resolve`, 3 / 2 per provider class, timeouts 45/20/90 s and 30/15/60 s). Logs contain
+  only model labels and attempt counts, never prompt text. RPC responses add `usedModel`, `fallback`, `attempted` and
+  optional `vpnHint` (when all attempts fail with geo/network/credential errors on OpenAI/ChatGPT or Google; the UI only
+  shows a localized hint to enable a VPN — the plugin never enables or controls a VPN). RPC input limits are unchanged.
 - **English/Chinese dictionaries (0.8.0):** English spelling uses npm `dictionary-en@4.0.0` (MIT AND BSD, 49,568
   Hunspell entries, bundled in `node_modules`; install scripts copy it) plus read-only `data/en-tech.txt` (332 tech
   words). Chinese uses read-only `data/zh-dict.txt` (349,040 words, MIT from jieba) and `data/zh-typos.txt` (112
@@ -41,8 +52,9 @@ advisory once the issue is confirmed.
   ≤ 4 000 chars, optional composer model) and applies the answer only on the user's press; the answer can be undone.
 - **Phrase spacing (`phrase_spacing`, 0.7.0):** runs in memory on prompt text like the rest of `src/core.mjs`; no files
   or network.
-- **Server part** `u-prompt-fixer` (`src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`):
-  RPC v3 methods `status`, `analyze`, `resolve`, `history`, `settings`, `dictionaries`, `ai` with validated input:
+- **Server part** `u-prompt-fixer` (`src/index.ts`, `src/core.mjs`, `src/dictionary.mjs`, `src/rpc-contract.mjs`,
+  `src/model-fallback.mjs`): RPC v3 methods `status`, `analyze`, `resolve`, `history`, `settings`, `dictionaries`, `ai`
+  with validated input:
   - `analyze`: text ≤ 20 000 chars, maxIssues 1..200, ≤ 300 extra words of ≤ 64 chars, ≤ 100 `customFixes`
     `{from,to}` of ≤ 64 chars without spaces in `from`;
   - `resolve`: text ≤ 20 000 chars, ≤ 12 items, 2–6 candidates of ≤ 120 chars, optional `model`
@@ -53,10 +65,11 @@ advisory once the issue is confirmed.
   - `dictionaries`: `action` in `list|reload|addPaths|addSpec|disable|enable|removeSpec`, ≤ 32 paths of ≤ 2048 chars,
     `spec` ≤ 160 chars, `id` ≤ 256 chars, `name` ≤ 64 chars;
   - `ai`: `text` ≤ 20 000 chars, `request` 1..4000 chars, optional `model` (same shape).
-  The engine (`src/core.mjs`) makes no network calls, spawns no processes, uses no `eval`, and keeps working data in
-  memory; tests enforce this statically for `src/*` and `gui/init.js`.
-- **Prompt text:** not logged and not persisted to disk by the plugin. Log lines contain only counts/error messages,
-  never prompt text (the blocked-send warning logs only the number of remaining findings). The hook reads project words
+  The engine (`src/core.mjs`) and the model-fallback selector (`src/model-fallback.mjs`) make no network calls, spawn no
+  processes, use no `eval`, and keep working data in memory; tests enforce this statically for `src/*` and `gui/init.js`.
+- **Prompt text:** not logged and not persisted to disk by the plugin. Log lines contain only counts/error messages
+  (0.9.0 logs model labels and attempt counts for AI fallback), never prompt text (the blocked-send warning logs only the
+  number of remaining findings). The hook reads project words
   and fixes from `<project>/.opencode/prompt-fixer-words.txt` (regular file, ≤ 64 KiB: ≤ 300 allowed words and ≤ 100
   `word => replacement` custom fixes).
 - **Send auto-fix and blocking (opt-in since 0.5.0):** defaults are `autoFixOnSend: false`, `fixAmbiguous: false`,

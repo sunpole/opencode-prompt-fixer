@@ -1,6 +1,6 @@
 # Prompt Fixer
 
-[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-59%2F59-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
+[![npm](https://img.shields.io/npm/v/opencode-prompt-fixer.svg)](https://www.npmjs.com/package/opencode-prompt-fixer) [![license](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE) [![tests](https://img.shields.io/badge/tests-68%2F68-brightgreen)](PUBLISHING.md) [![Telegram](https://img.shields.io/badge/Telegram-@SunPole-26A5E4?logo=telegram&logoColor=white)](https://t.me/SunPole)
 
 **English** · [Русский](README.ru.md) · [中文](README.zh.md)
 
@@ -11,29 +11,27 @@ sending: a strict Russian dictionary (`dictionary-ru`) + curated modern IT/AI vo
 (`незнаю → не знаю`, `врятли → вряд ли`), misplaced spaces in phrases (`ка к-то та кможн обыло → как-то так можно
 было`), -тся/-ться, spacing and punctuation; optional (opt-in) auto-fix on send and blocking while errors remain;
 dictionaries and third-party check modules in the panel (including optional extended `ru-extended` Hunspell
-dictionary); an AI prompt assistant with a one-click icon-only AI fix button; undo/redo arrow buttons in the composer
-bar; a panel that works in a new chat before the first message; and a complete interface in English, Russian and
-Simplified Chinese.**
+dictionary); an AI prompt assistant with automatic fallback across connected models and a one-click icon-only AI fix
+button; undo/redo arrow buttons in the composer bar; a panel that works in a new chat before the first message; and a
+complete interface in English, Russian and Simplified Chinese.**
 
-Status: **0.8.0 released on GitHub and npm** — GitHub `main` (docs after feature `0ac2e27`) + tag/release `v0.8.0`
-(tag target `0ac2e27`); npm `latest` = `opencode-prompt-fixer@0.8.0` (published 2026-12-24; 40 files, 18,388,196 B unpacked, shasum `1e6f9c191917d67ce498ed23144c48fc31a21661`, integrity `sha512-yqKwsckXIvZGrfQwFUrIcKurjdIFNsURF1mOGZUaGSmtuv06qZZTOYVfbKBIYJrU1TFIzm3KUZoJarjkenr51g==`). Install from GitHub:
-`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0`; from npm:
-`opencode plugin add opencode-prompt-fixer@0.8.0`.
+Status: **0.9.0 prepared for release on GitHub and npm** — GitHub tag/release `v0.9.0` and npm
+`opencode-prompt-fixer@0.9.0`; exact npm registry metadata and live verification results are recorded in
+`PUBLISHING.md` and `docs/VERIFICATION.md` after publication. Install from GitHub:
+`opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0`; from npm:
+`opencode plugin add opencode-prompt-fixer@0.9.0`.
 
-**Main in 0.8.0:** English spelling checks with `dictionary-en@4.0.0` (~49,568 words) + `data/en-tech.txt` (tech
-vocabulary) and `en_spelling` (`teh → the`, `recieve → receive`, up to 8 candidates); repeated English words; code and
-identifier protection (fenced/inline code, camelCase/PascalCase/snake_case, CLI flags, calls, dotted identifiers, URLs,
-e-mail); Chinese checks with `data/zh-dict.txt` (349,040 jieba words, MIT) and curated `data/zh-typos.txt` (112 typos,
-MIT): `zh_typo` (`因该 → 应该`, `时侯 → 时候`), `zh_punctuation` (`你好,世界 → 你好，世界`, ambiguous), `zh_spacing`
-(extra spaces between CJK characters / around full-width punctuation, ambiguous), `repeated_word` (`这个这个 → 这个`),
-`word_join` (`我 们 → 我们`); new `status.dictionary` counters (`enDictWords`, `enTechWords`, `zhWords`, `zhTypos`,
-`enDictionary`, `zhDictionary`), RU/EN/ZH counters in the Dictionary panel, and localized rules `rule.enSpelling`,
-`rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`; subagents and acceptance in `.opencode/agents/`
-(`project-manager`, `code-developer`, `code-verifier`, `acceptance-reviewer`, see `docs/SUBAGENTS.md`). Tests:
-**59/59 PASS** (36 engine + 23 GUI). Previous npm publications: 0.7.0 (panel in a new chat before the first message,
-`phrase_spacing`, one-click AI quick-fix button, EN/ZH/RU interface); 0.6.2 (focus fix for `ui.field` in Desktop
-2.6.7); 0.6.1 (frequency fallback for far typos: `оспики`/`осибки`/`ошпики` → `ошибки`); 0.6.0 (strict `dictionary-ru@3`
-base, fused phrases, optional `ru-extended`).
+**Main in 0.9.0:** AI model fallback across connected models — the AI assistant, AI quick fix and Auto-mode `resolve`
+start with the composer's current model, then try paid OpenCode models (`opencode-go`, then paid `opencode`), the best
+suitable free model among connected providers, the next connected models (Command Code first, then other non-VPN
+providers) and finally VPN-prone providers (OpenAI/ChatGPT, Google, Anthropic). Provider-wide limits and geo-blocks skip
+the rest of that provider class; attempts are bounded; `ai`/`resolve` return `usedModel`, `fallback`, `attempted` and
+`vpnHint`; the AI tab shows which model answered and a localized VPN hint when OpenAI/Google fail. Tests: **68/68
+PASS** (36 engine + 24 GUI + 8 fallback). Previous 0.8.0: English spelling (`dictionary-en@4.0.0` + `en_spelling`),
+Chinese checks (`data/zh-dict.txt`, `data/zh-typos.txt`, `zh_typo`, `zh_punctuation`, `zh_spacing`), code and identifier
+protection, RU/EN/ZH dictionary counters, subagents and strict acceptance; 0.7.0: panel in a new chat, `phrase_spacing`,
+one-click AI quick fix, undo/redo arrows, EN/RU/ZH UI; 0.6.x: strict `dictionary-ru@3`, fused phrases, optional
+`ru-extended`, focus fix for `ui.field`; 0.5.0: opt-in send defaults.
 
 OpenCode and OpenCode Desktop are developed by the OpenCode team ([opencode.ai](https://opencode.ai)); this is an
 unofficial community plugin, not affiliated with or endorsed by the OpenCode team.
@@ -62,9 +60,16 @@ unofficial community plugin, not affiliated with or endorsed by the OpenCode tea
   `words.txt`, `words.json`, `.mjs/.js` checker), a folder or an npm/`github:`/path module; the plugin copies data to
   the project and registers it, then you can disable/enable/remove modules without editing `opencode.jsonc`. KOI8-R /
   Windows-1251 dictionaries are converted to UTF-8 automatically.
-- **AI prompt assistant + one-click AI fix:** the AI tab takes a request or a quick preset and sends the current prompt
-  + request to the composer's model via OpenCode `experimental.generate.text`; the brain icon button in the bar does the
-  fix-errors-and-spelling preset immediately and puts the answer into the composer (undoable with one press).
+- **AI prompt assistant + one-click AI fix + model fallback (0.9.0):** the AI tab takes a request or a quick preset and
+  sends the current prompt + request via OpenCode `experimental.generate.text` (RPC `ai`); the brain icon button in the
+  bar does the fix-errors-and-spelling preset immediately and puts the answer into the composer (undoable with one
+  press). The call starts with the composer's current model, then falls back in order: paid OpenCode models
+  (`opencode-go`, then paid `opencode`), the best suitable free model among connected providers, the next connected
+  models (Command Code first, then other non-VPN providers), and finally VPN-prone providers (OpenAI/ChatGPT, Google,
+  Anthropic). Provider-wide limits/geo-blocks skip the rest of that provider class; model-level errors, timeouts and
+  empty answers continue to the next candidate. The AI tab shows the model that answered, and when all models fail
+  with a geo/network/credential error on OpenAI/ChatGPT or Google the panel/bar shows a localized hint to turn on a VPN
+  and retry.
 - **Works in a new chat, right above the composer:** the strip and its inline panel are available before the first
   message; review issues one by one, fix all, type a custom variant, undo/redo with arrow buttons or text buttons,
   switch Ask/Auto for ambiguous spots; hide the bar (`showBar`) or side panel when you don't need them.
@@ -77,10 +82,10 @@ Requirements: OpenCode Desktop 2.6.6+ (GUI contract `1.22`) or OpenCode server 2
 local development. Plugin code never calls the network; only OpenCode calls the model when the AI assistant, AI quick
 fix, or Auto mode asks for it.
 
-1. **GitHub (0.8.0):** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.8.0` (without the tag, the latest
-   `main` is installed). GitHub tag/release `v0.8.0` is published; the release includes the 0.8.0 changes above.
-2. **npm (0.8.0 published):** `opencode plugin add opencode-prompt-fixer@0.8.0`. Check with `opencode plugin list`
-   (`u-prompt-fixer 0.8.0 opencode-prompt-fixer@0.8.0`) and `opencode plugin check` (`current`).
+1. **GitHub (0.9.0):** `opencode plugin add github:sunpole/opencode-prompt-fixer#v0.9.0` (without the tag, the latest
+   `main` is installed). GitHub tag/release `v0.9.0` includes the 0.9.0 changes above.
+2. **npm (0.9.0):** `opencode plugin add opencode-prompt-fixer@0.9.0`. Check with `opencode plugin list`
+   (`u-prompt-fixer 0.9.0 opencode-prompt-fixer@0.9.0`) and `opencode plugin check` (`current`).
 3. **Local checkout:** `git clone`, `npm install`, then `./scripts/install.ps1` (Windows) or `sh scripts/install.sh`
    (macOS/Linux) — copies `src`, `gui`, `data` (including the optional bundled dictionary `data/ru-dict/`),
    `package.json` and runtime dependencies (`nspell`, `dictionary-ru`, `dictionary-en`, `is-buffer`) into
@@ -96,7 +101,7 @@ for its project):
 {
   "plugins": [
     {
-      "package": "opencode-prompt-fixer@0.8.0",
+      "package": "opencode-prompt-fixer@0.9.0",
       "options": {
         "autoFixOnSend": false,
         "fixAmbiguous": false,
@@ -197,16 +202,28 @@ files…**, **Add folder…**, module field + **Connect**, and **Disable / Enabl
   ambiguous, rule, note }] } }`; findings appear in the shared list (`kind: external`); a broken checker is ignored.
   Details and examples: `docs/DICTIONARIES.md`.
 
-### AI prompt assistant and one-click AI fix
+### AI prompt assistant, one-click AI fix and model fallback
 
 - **AI tab:** write a request ("rewrite shorter", "make clearer", "what is wrong with this prompt?") or press a quick
   preset — Fix errors and improve, Make clearer, Shorten, Add requirements, What is wrong with this prompt. The plugin
   sends the current composer text and your request through OpenCode `experimental.generate.text` (RPC `ai`), shows the
   answer and offers **Replace prompt** (undoable with Undo). The **AI** button in the bar opens this tab.
+- **Model fallback (0.9.0):** `ai`, AI quick fix and Auto-mode `resolve` start with the model selected in the composer
+  (or OpenCode's default model when none is supplied). On a limit, geo-block, plan restriction, unavailable model,
+  timeout, network error or empty answer the plugin continues with the next candidate: paid OpenCode models
+  (`opencode-go`, then paid `opencode`) → the best suitable free model among connected providers → the next connected
+  models (Command Code first, then other non-VPN providers) → VPN-prone providers (OpenAI/ChatGPT, Google, Anthropic).
+  Only enabled text/chat models with a usable context window are considered; candidates are ranked by suitability for
+  text editing (general model families, speed/flash variants, lower cost, larger context), deduplicated, and limited
+  to 12 attempts (8 for `resolve`), 3 per provider and class (2 for `resolve`), 45 s for the first attempt, 20 s per
+  fallback attempt and 90 s total (30/15/60 s for `resolve`). A provider-wide free/Go usage limit or geo-block skips the
+  rest of that provider class at once. The AI tab shows which model answered (`answered by model: …`); if all models
+  fail with a geo/network/credential error on OpenAI/ChatGPT or Google, the error includes a localized hint to turn on
+  a VPN and retry.
 - **AI quick-fix icon button (0.7.0):** the icon-only brain button in the composer bar (no text, accessible label and
   tooltip) sends the current prompt with the fix-spelling/punctuation/typos preset and puts the answer into the composer
   in one press; the change goes to history and can be reverted with Undo. Disabled when the composer is empty or when
-  another AI request is running. Errors show the usual AI error notice.
+  another AI request is running. Errors show the usual AI error notice (with the VPN hint when relevant).
 
 ### Interface (OpenCode Desktop, contract 1.22)
 
@@ -239,7 +256,7 @@ button, AI button or command "Prompt Fixer: open panel"; closes with "Hide panel
 - **Dictionary:** dictionaries/checks management, RU/EN/ZH dictionary counters (`enDictWords`, `enTechWords`,
   `zhWords`, `zhTypos`), custom replacements (`from → to`, removal), words to treat as correct (add/remove), hint about
   `.opencode/prompt-fixer-words.txt`.
-- **AI:** AI request, quick presets, answer, Replace prompt.
+- **AI:** AI request, quick presets, answer, answered-model line, Replace prompt; error text with VPN hint when relevant.
 - **Settings:** enable check, show bar, ambiguous mode, resolve by context in Auto mode, send switches
   (`autoFixOnSend`, `fixAmbiguous`, `allowSendWithErrors`), findings limit, current server options.
 
@@ -251,13 +268,14 @@ is the source of truth for sending).
 **Ambiguous modes:** **Ask** (default) — Fix all applies only confident fixes, then opens the first ambiguous finding
 with choices; punctuation and glued/split words are applied only on explicit choice. **Auto** — Fix all applies
 everything; for ambiguous words with several candidates the best one is chosen by the composer model via
-`experimental.generate.text` (strict JSON; local best fallback on error).
+`experimental.generate.text` (strict JSON; same model-fallback chain; local best fallback on error).
 
-**Languages (0.7.0–0.8.0):** the plugin interface follows the OpenCode Desktop locale: `en` (fallback
+**Languages (0.7.0–0.9.0):** the plugin interface follows the OpenCode Desktop locale: `en` (fallback
 `locales/en.json`), `ru` (`locales/ru.json`) and Simplified Chinese `zh` (`locales/zh.json`), with equal key sets.
 The English interface was independently reviewed twice and the Chinese interface four times by separate subagents
 under a development administrator/lead; publisher descriptions are in English. 0.8.0 adds localized rule names
-`rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`.
+`rule.enSpelling`, `rule.zhTypo`, `rule.zhPunctuation`, `rule.zhSpacing`; 0.9.0 adds `ai.usedModel`, `ai.vpnHint` and
+updates `ai.modelNote` in all three locales (232 keys each).
 
 ### Privacy and limitations
 
@@ -266,10 +284,13 @@ under a development administrator/lead; publisher descriptions are in English. 0
   Project files are written only on explicit user actions: `.opencode/prompt-fixer-config.json` (boolean flags and
   dictionary names/paths — no prompt text), `.opencode/prompt-fixer-dictionaries/<name>/` and
   `.opencode/prompt-fixer-checkers/<name>.mjs` (files you chose).
-- **Model calls:** AI assistant (`ai`) and AI quick fix send up to 20,000 chars of the prompt and up to 4,000 chars of
-  your request/preset to `experimental.generate.text`; Auto mode (`resolve`) sends up to 4,000 chars and candidates.
-  The model is the one selected in the composer (may be cloud-hosted under its provider's rules). All network goes only
-  through OpenCode's standard API; plugin code has no network, processes or `eval` (checked by a static test).
+- **Model calls:** AI assistant (`ai`), AI quick fix and Auto mode (`resolve`) send the prompt text (up to 20,000 chars
+  for `ai` / 4,000 for `resolve`), your request/preset (up to 4,000 chars for `ai`) and candidates to OpenCode
+  `experimental.generate.text`. The call starts with the model selected in the composer and, on failure, may try other
+  connected models in the fallback order above — the prompt text is sent to whichever model answers (each model is
+  cloud-hosted or local under its provider's rules). Only model labels, error kinds and attempt counts are logged;
+  prompt text is never logged. All network goes only through OpenCode's standard API; plugin code has no network,
+  processes or `eval` (checked by a static test).
 - **Dictionaries:** auto-discovered project folders `.opencode/prompt-fixer-dictionaries/*` are read as data (no JS
   execution); npm modules, JS checkers and explicit path modules are code like any project dependency — connect only
   trusted ones (check licenses yourself).
@@ -306,13 +327,15 @@ under a development administrator/lead; publisher descriptions are in English. 0
   `moduleErrors`, `disabled`, `checkers`;
 - `analyze({ text, maxIssues?, extraWords?, customFixes? })` → `{ ok, issues, counts, total, truncated, chars }`
   (uses loaded checker modules);
-- `resolve({ text, items: [{ id, original, candidates }], model? })` → `{ ok, choices: { id: index }, resolved }`;
+- `resolve({ text, items: [{ id, original, candidates }], model? })` → `{ ok, choices: { id: index }, resolved,
+  usedModel?, fallback? }` or `{ ok: false, choices: {}, error, vpnHint?, attempted }`;
 - `history({ limit? })` → `{ ok, entries, max: 20 }`;
 - `settings({ autoFixOnSend?, fixAmbiguous?, allowSendWithErrors? })` → saves passed flags to the project and returns
   `{ ok, autoFixOnSend, fixAmbiguous, allowSendWithErrors, persisted }`; without fields reads current values;
 - `dictionaries({ action: "list" | "reload" | "addPaths" | "addSpec" | "disable" | "enable" | "removeSpec", paths?,
   spec?, id?, name? })` → `{ ok, added?, dictionary, config?, error? }`;
-- `ai({ text, request, model? })` → `{ ok, text }` or `{ ok: false, error }`.
+- `ai({ text, request, model? })` → `{ ok: true, text, usedModel, fallback, attempted }` or
+  `{ ok: false, error, attempted, vpnHint? }` (the composer model is tried first; fallback order is described above).
 
 Issue format: `{ id, kind, rule, start, end, original, replacement, candidates: [{ value, score? }], ambiguous, note }`.
 `kind` ∈ `typo | layout | split | join | repeat | space | punct | brand | grammar | custom | external | en_spelling |
@@ -324,22 +347,26 @@ repeated_word | external_check | <third-party rule>`.
 
 ### Verification
 
-- `npm test` — **59/59 PASS**: 36 tests in `test/core.test.mjs` (real bundled dictionaries: Russian typos, modern IT
+- `npm test` — **68/68 PASS**: 36 tests in `test/core.test.mjs` (real bundled dictionaries: Russian typos, modern IT
   vocabulary, strict `dictionary-ru@3` base and `лась`/`сино`, fused phrases and number context, spaced-phrase
   correction and its boundaries, brands, `-тся/-ться`, particles, broken words without false part suggestions, spaced
   phrase `ка к-то та кможн обыло → как-то так можно было`, dictionary modules, checker module and crash isolation,
   installing dictionaries with Windows-1251/KOI8-R, disable/enable, project config, `fixPromptForSend` with flags,
-  applying edits; new English tests: `en_spelling` `teh → the`, `recieve → receive`, candidates, repeated English
-  words, code/identifier/CLI-flag/dotted/URL/e-mail protection; new Chinese tests: `zh_typo`, `zh_punctuation`,
-  `zh_spacing`, `repeated_word`, `word_join`, code protection) and 23 tests in `test/gui.test.mjs` (mock GUI host:
+  applying edits; English tests: `en_spelling` `teh → the`, `recieve → receive`, candidates, repeated English
+  words, code/identifier/CLI-flag/dotted/URL/e-mail protection; Chinese tests: `zh_typo`, `zh_punctuation`,
+  `zh_spacing`, `repeated_word`, `word_join`, code protection), 24 tests in `test/gui.test.mjs` (mock GUI host:
   composer slot, panel, per-item review, Fix all, Ask/Auto with `resolve`, custom variant and Enter, multi-step
   undo/redo, hook history, `N of M` counter, stale edit, send switches, Dictionary tab with files/folder/module/disable
-  and RU/EN/ZH counters, AI tab with request/answer/replace/undo/error, draft new-chat inline panel, icon-only
-  undo/redo/AI quick-fix buttons and one-press AI apply, EN/ZH/RU locales with equal keys and new rule names,
-  manifest, RPC v3, static guard against network/processes/eval).
-- Live OpenCode checks 0.4.0–0.6.2 are recorded in `docs/VERIFICATION.md`; 0.7.0–0.8.0 automated tests and mock-host
-  checks are in this release. Visual live Desktop check for 0.8.0 is listed as UNKNOWN in `docs/VERIFICATION.md` until
-  confirmed in a live window; install the local build or GitHub tag to check.
+  and RU/EN/ZH counters, AI tab with request/answer/replace/undo/error, answered-model line and VPN hint in RU/EN,
+  draft new-chat inline panel, icon-only undo/redo/AI quick-fix buttons and one-press AI apply, EN/ZH/RU locales with
+  equal keys and new rule names, manifest, RPC v3, static guard against network/processes/eval) and 8 tests in
+  `test/fallback.test.mjs` (error classification for real OpenCode/Google/OpenAI/CommandCode messages, free/paid/model
+  suitability and dedupe, candidate order — composer model → paid OpenCode → best free → Command Code → other connected
+  → VPN-prone, the screenshot scenario OpenCode free limit → OpenCode Go limit → free → Command Code, provider-wide
+  skip, per-provider and total attempt caps, timeouts, empty answers and VPN hint).
+- Live OpenCode checks 0.4.0–0.6.2 and 0.9.0 isolated-server fallback checks (`ai`, `resolve`, current model first,
+  free Command Code fallback) are recorded in `docs/VERIFICATION.md`; 0.7.0–0.8.0 automated tests and mock-host
+  checks are in this release. The 0.9.0 live Desktop visual check is recorded in `docs/VERIFICATION.md`.
 - `docs/DICTIONARIES.md` — module formats, GUI/manual connection, limitations, built-in English and Chinese
   dictionaries. `docs/VERIFICATION.md` — full verification journal. `docs/COMMUNITY_DICTIONARY.md` — plan for a shared
   community fixes dictionary (not implemented yet). `docs/LOCALIZATION.md` — language coverage and review passes.

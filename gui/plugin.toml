@@ -1,9 +1,9 @@
 #:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
 id = "prompt-fixer"
 name = "Prompt Fixer"
-version = "0.8.0"
+version = "0.9.0"
 contract = "1.22"
-description = "Smart proofreading of Russian, English and Chinese prompts: strict dictionaries (dictionary-ru, dictionary-en, jieba Chinese), typos, layout, phrase spacing, punctuation, code protection, auto-fix on send, connectable dictionaries and an AI assistant. Interface in English, Russian and Simplified Chinese"
+description = "Smart proofreading of Russian, English and Chinese prompts: strict dictionaries (dictionary-ru, dictionary-en, jieba Chinese), typos, layout, phrase spacing, punctuation, code protection, auto-fix on send, connectable dictionaries and an AI assistant with automatic fallback across connected models. Interface in English, Russian and Simplified Chinese"
 entry = "init.js"
 capabilities = ["server-rpc"]
 

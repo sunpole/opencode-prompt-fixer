@@ -15,6 +15,7 @@ import {
   resetDictionaryCache,
 } from "./dictionary.mjs"
 import { RPC_DEFINITION, RPC_ID, RPC_VERSION } from "./rpc-contract.mjs"
+import { buildModelCandidates, runModelFallback, withTimeout } from "./model-fallback.mjs"
 
 const PREFIX = "[prompt-fixer]"
 const PromptFixerRpc = Rpc.define(RPC_DEFINITION)
@@ -235,6 +236,56 @@ export default Plugin.define({
       return { ok: true, version: VERSION, ...result }
     }
 
+    /** Список chat-моделей подключённых провайдеров (для запасного выбора). Сбой не ломает ИИ-вызов. */
+    async function listChatModels() {
+      try {
+        const api = ctx && ctx.model
+        if (!api || typeof api.list !== "function") return []
+        const res = await withTimeout(Promise.resolve().then(() => api.list({})), 5000, "model list timeout")
+        if (res && Array.isArray(res.data)) return res.data
+        return Array.isArray(res) ? res : []
+      } catch (e) {
+        console.error(PREFIX, "model list failed:", errMsg(e))
+        return []
+      }
+    }
+
+    function extractGeneratedText(result) {
+      if (result && typeof result === "object") {
+        return result.text ?? (result.data && result.data.text) ?? ""
+      }
+      return result == null ? "" : String(result)
+    }
+
+    /**
+     * Один ИИ-вызов с перебором моделей: текущая модель из композера → платные OpenCode →
+     * лучшая бесплатная → следующая подключённая (Command Code и др.). Текст промпта не логируется.
+     */
+    async function generateWithFallback(prompt, input, opts) {
+      const gen = ctx && ctx.experimental && ctx.experimental.generate
+      if (!gen || typeof gen.text !== "function") {
+        return { ok: false, error: "generate API unavailable", vpnHint: false, attempts: [] }
+      }
+      const requested = cleanModel(input)
+      const models = await listChatModels()
+      const candidates = buildModelCandidates({ requestedModel: requested, models })
+      return runModelFallback({
+        candidates,
+        timeoutMessage: opts && opts.timeoutMessage ? opts.timeoutMessage : "ai timeout",
+        maxAttempts: opts && opts.maxAttempts,
+        maxPerProvider: opts && opts.maxPerProvider,
+        timeoutMs: opts && opts.timeoutMs,
+        fallbackTimeoutMs: opts && opts.fallbackTimeoutMs,
+        totalMs: opts && opts.totalMs,
+        call: async (candidate) => {
+          const args: { prompt: string; model?: any } = { prompt }
+          if (candidate && candidate.model) args.model = candidate.model
+          const result = await gen.text(args)
+          return extractGeneratedText(result)
+        },
+      })
+    }
+
     function buildResolvePrompt(text, items) {
       const list = items.map((it) => ({
         id: it.id,
@@ -291,28 +342,41 @@ export default Plugin.define({
         clean.push({ id, original, candidates })
       }
       if (!text.trim() || !clean.length) return { ok: true, choices: {}, resolved: 0, skipped: true }
-      const model = cleanModel(input)
       try {
-        const gen = ctx && ctx.experimental && ctx.experimental.generate
-        if (!gen || typeof gen.text !== "function") {
-          return { ok: false, choices: {}, error: "generate API unavailable" }
-        }
         const prompt = buildResolvePrompt(text, clean)
-        const call = model ? gen.text({ prompt, model }) : gen.text({ prompt })
-        const timeout = new Promise((_, reject) => {
-          const t = setTimeout(() => reject(new Error("resolve timeout")), 30000)
-          if (typeof t.unref === "function") t.unref()
+        const res = await generateWithFallback(prompt, input, {
+          timeoutMs: 30000,
+          fallbackTimeoutMs: 15000,
+          totalMs: 60000,
+          maxAttempts: 8,
+          maxPerProvider: 2,
+          timeoutMessage: "resolve timeout",
         })
-        const result = await Promise.race([call, timeout])
-        const raw = result && typeof result === "object" ? result.text ?? (result.data && result.data.text) ?? "" : String(result || "")
-        const parsed = parseChoices(raw)
-        if (!parsed) return { ok: false, choices: {}, error: "could not parse model answer" }
+        if (!res.ok) {
+          const err = res.error || "all models failed"
+          console.error(PREFIX, "resolve failed:", err)
+          return {
+            ok: false,
+            choices: {},
+            error: err,
+            ...(res.vpnHint ? { vpnHint: true } : {}),
+            attempted: Array.isArray(res.attempts) ? res.attempts.length : 0,
+          }
+        }
+        const parsed = parseChoices(res.text)
+        if (!parsed) return { ok: false, choices: {}, error: "could not parse model answer", usedModel: res.usedModel }
         const choices = {}
         for (const it of clean) {
           const v = parsed[it.id]
           if (Number.isInteger(v) && v >= -1 && v < it.candidates.length) choices[it.id] = v
         }
-        return { ok: true, choices, resolved: Object.keys(choices).length }
+        return {
+          ok: true,
+          choices,
+          resolved: Object.keys(choices).length,
+          usedModel: res.usedModel,
+          fallback: !!res.fallback,
+        }
       } catch (e) {
         console.error(PREFIX, "resolve failed:", errMsg(e))
         return { ok: false, choices: {}, error: errMsg(e) }
@@ -339,27 +403,43 @@ export default Plugin.define({
       ].join("\n")
     }
 
-    /** ИИ-помощник: запрос пользователя + текущий текст промпта -> ответ/переписанный промпт (модель из композера). */
+    /** ИИ-помощник: запрос пользователя + текущий текст промпта -> ответ/переписанный промпт (модель из композера, с запасными). */
     async function handleAi(input) {
       const text = input && typeof input.text === "string" ? input.text.slice(0, MAX_TEXT) : ""
       const request = input && typeof input.request === "string" ? input.request.trim().slice(0, 4000) : ""
       if (!request) return { ok: false, error: "empty request" }
       if (!text.trim()) return { ok: false, error: "prompt text is empty" }
-      const model = cleanModel(input)
       try {
-        const gen = ctx && ctx.experimental && ctx.experimental.generate
-        if (!gen || typeof gen.text !== "function") return { ok: false, error: "generate API unavailable" }
         const prompt = buildAiPrompt(text, request)
-        const call = model ? gen.text({ prompt, model }) : gen.text({ prompt })
-        const timeout = new Promise((_, reject) => {
-          const t = setTimeout(() => reject(new Error("ai timeout")), 45000)
-          if (typeof t.unref === "function") t.unref()
+        const res = await generateWithFallback(prompt, input, {
+          timeoutMs: 45000,
+          fallbackTimeoutMs: 20000,
+          totalMs: 90000,
+          maxAttempts: 12,
+          maxPerProvider: 3,
+          timeoutMessage: "ai timeout",
         })
-        const result = await Promise.race([call, timeout])
-        const raw = result && typeof result === "object" ? result.text ?? (result.data && result.data.text) ?? "" : String(result || "")
-        const out = String(raw || "").trim().slice(0, 40000)
+        if (!res.ok) {
+          const err = res.error || "all models failed"
+          const tried = Array.isArray(res.attempts) ? res.attempts.length : 0
+          console.error(PREFIX, `ai failed after ${tried} attempt(s):`, err)
+          return {
+            ok: false,
+            error: err,
+            ...(res.vpnHint ? { vpnHint: true } : {}),
+            attempted: tried,
+          }
+        }
+        const out = String(res.text || "").trim().slice(0, 40000)
         if (!out) return { ok: false, error: "empty model answer" }
-        return { ok: true, text: out }
+        if (res.fallback) console.log(PREFIX, `ai fallback: answered by ${res.usedModel} after ${res.attempts.length} attempt(s)`)
+        return {
+          ok: true,
+          text: out,
+          usedModel: res.usedModel,
+          fallback: !!res.fallback,
+          attempted: Array.isArray(res.attempts) ? res.attempts.length : 0,
+        }
       } catch (e) {
         console.error(PREFIX, "ai failed:", errMsg(e))
         return { ok: false, error: errMsg(e) }

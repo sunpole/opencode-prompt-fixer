@@ -73,6 +73,7 @@ module.exports = plugin.defineWindow((ctx) => {
     // ИИ-помощник по промпту.
     aiDraft: "",
     aiResult: "",
+    aiModel: "",
     aiError: "",
     // Черновик поля пути/имени модуля словаря.
     dictSpecDraft: "",
@@ -1161,6 +1162,12 @@ module.exports = plugin.defineWindow((ctx) => {
 
   // ---------- ИИ-помощник по промпту (RPC ai) ----------
 
+  /** Текст ошибки ИИ для интерфейса: сообщение сервера + подсказка про VPN, если она нужна. */
+  function aiFailureMessage(res) {
+    const base = String((res && res.error) || I18n.T("ai.emptyResponse"));
+    return res && res.vpnHint ? base + " " + I18n.T("ai.vpnHint") : base;
+  }
+
   function aiQuick(presetKey) {
     if (state.aiBusy) return;
     const preset = I18n.T(presetKey);
@@ -1184,6 +1191,7 @@ module.exports = plugin.defineWindow((ctx) => {
     }
     state.aiBusy = true;
     state.aiError = "";
+    state.aiModel = "";
     setNotice("ai.busy", "muted");
     triggerChange();
     try {
@@ -1193,12 +1201,13 @@ module.exports = plugin.defineWindow((ctx) => {
       const res = await rpc("ai", input);
       if (disposed) return;
       if (!res || res.ok === false || typeof res.text !== "string" || !res.text.trim()) {
-        const msg = String((res && res.error) || I18n.T("ai.emptyResponse"));
+        const msg = aiFailureMessage(res);
         state.aiError = msg;
         setNotice("ai.failed", "warning", { message: msg });
         return;
       }
       state.aiResult = res.text.trim().slice(0, MAX_AI_OUTPUT);
+      state.aiModel = typeof res.usedModel === "string" ? res.usedModel.slice(0, 200) : "";
       state.aiError = "";
       setNotice("", "muted");
     } catch (e) {
@@ -1247,6 +1256,7 @@ module.exports = plugin.defineWindow((ctx) => {
     const request = I18n.T("ai.presetFix");
     state.aiBusy = true;
     state.aiError = "";
+    state.aiModel = "";
     setNotice("ai.busy", "muted");
     triggerChange();
     try {
@@ -1256,11 +1266,12 @@ module.exports = plugin.defineWindow((ctx) => {
       const res = await rpc("ai", input);
       if (disposed) return;
       if (!res || res.ok === false || typeof res.text !== "string" || !res.text.trim()) {
-        const msg = String((res && res.error) || I18n.T("ai.emptyResponse"));
+        const msg = aiFailureMessage(res);
         state.aiError = msg;
         setNotice("ai.failed", "warning", { message: msg });
         return;
       }
+      state.aiModel = typeof res.usedModel === "string" ? res.usedModel.slice(0, 200) : "";
       applyAiText(res.text, "ai.fixApplied");
     } catch (e) {
       if (!disposed) {
@@ -2526,6 +2537,9 @@ module.exports = plugin.defineWindow((ctx) => {
     kids.push(ui.text(I18n.T("ai.modelNote"), { key: "pfp:ai-model-note", size: 10, color: "text-faint", wrap: true }));
     if (state.aiError) {
       kids.push(ui.text(I18n.T("ai.failed", { message: state.aiError }), { key: "pfp:ai-error", size: 11, color: "status-warning", wrap: true }));
+    }
+    if (state.aiModel) {
+      kids.push(ui.text(I18n.T("ai.usedModel", { model: state.aiModel }), { key: "pfp:ai-used-model", size: 10, color: "text-faint", wrap: true }));
     }
     if (state.aiResult) {
       kids.push(ui.text(I18n.T("ai.resultHeading"), { key: "pfp:ai-result-head", size: 12, weight: "semibold", color: "text-strong", wrap: true }));
