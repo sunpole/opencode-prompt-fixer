@@ -10,7 +10,7 @@
   `sha512-/4ZLiTONlZ5Gfq/6nlf3+FaPPmWB3TbxlrJrmEHsDFBE3dUtoEYja0A7HlnV2WdzhAcyBE+d6X3+ZTqN6mfzOw==`;
   dependencies unchanged (`nspell@^2.1.5`, `dictionary-en@^4.0.0`, `dictionary-ru@^3.0.0`,
   `@opencode/plugin@^2.6.6`). Active profile updated: `"opencode-prompt-fixer@0.9.0"` in global `opencode.jsonc`
-  (backup `F:\SYSTEM_DATA_WIN11\Temp\opencode\opencode.jsonc.bak-20261226-before-090`); `opencode plugin list` →
+  (backup `<temp-dir>\opencode.jsonc.bak-20261226-before-090`); `opencode plugin list` →
   `u-prompt-fixer 0.9.0 opencode-prompt-fixer@0.9.0`; `opencode plugin check` → `u-prompt-fixer 0.9.0 (current)`;
   active server log entrypoint `.../.cache/opencode/npm/opencode-prompt-fixer@0.9.0/.../src/index.ts`; cached files match
   local SHA-256. **Changes:** AI model fallback across connected models (composer model → paid OpenCode → best free →
